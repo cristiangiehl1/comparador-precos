@@ -1,0 +1,16 @@
+{
+  "name": "comparador-jogos",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "test": "node --test --test-global-setup=./test-support/global-setup.ts --test-timeout=60000 --test-concurrency=4 \"packages/*/test/**/*.test.ts\" \"apps/*/test/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "^26.6.12",
+    "testcontainers": "^12.2.2",
+    "typescript": "^7.0.2"
+  }
+}
