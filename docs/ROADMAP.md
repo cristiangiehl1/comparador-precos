@@ -104,6 +104,8 @@ competitivo: primeiro o que sustenta a confiança nos dados (core), depois o que
 
 ## Fase 4 · Front (Next.js)
 
+> **Status:** primeira entrega feita (busca, jogo com ofertas e gráfico, lojas; ver [`docs/web/`](web/README.md)). Faltam páginas de loja, filtros, testes de componente e a medição de Lighthouse.
+
 **Objetivo:** a experiência de comparar e decidir.
 
 **Escopo**

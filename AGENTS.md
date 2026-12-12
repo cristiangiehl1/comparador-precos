@@ -159,6 +159,7 @@ Pacotes (todos com testes; `pnpm test`, `pnpm typecheck`):
 - `packages/matching` (core): `Gtin` (checksum + faixas não globais), `MatchListing` (manual > GTIN único sem conflito de título; nome só sugere), `MatchResult` auditável.
 - `apps/api` (Fastify + zod + Swagger): busca/lista/detalhe de jogos, histórico, lojas e revisão administrativa. Documentação em [`docs/api/README.md`](docs/api/README.md).
 - `apps/api` (Fastify + zod + Swagger): busca/lista/detalhe de jogos, histórico, lojas e revisão administrativa. Documentação em [`docs/api/README.md`](docs/api/README.md).
+- `apps/web` (Next.js 16, TanStack Query, shadcn/ui, Tailwind v4): busca, página do jogo (ofertas + gráfico) e lojas. Documentação em [`docs/web/README.md`](docs/web/README.md). `packages/api-contract` guarda os schemas zod compartilhados com a API.
 - `apps/worker`: `syncDiscovery` e `RunCrawlCycle` (composition root: ingestion -> pricing -> matching -> outbox; catálogo e fila de revisão persistentes).
 
 Eventos reais do pricing: `PriceChanged`, `NewLowestPrice`, `AvailabilityChanged`, `OfferMatched` (com `eventId` determinístico; entrega at-least-once, consumidor deduplica).
