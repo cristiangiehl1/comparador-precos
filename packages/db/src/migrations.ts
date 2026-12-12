@@ -134,4 +134,11 @@ CREATE TABLE review_items (
 CREATE INDEX review_items_pending_idx ON review_items (created_at) WHERE status = 'PENDING';
 `,
   },
+  {
+    id: '007_review_applied',
+    sql: `
+ALTER TABLE review_items ADD COLUMN applied_at timestamptz;
+CREATE INDEX review_items_unapplied_idx ON review_items (decided_at) WHERE status = 'APPROVED' AND applied_at IS NULL;
+`,
+  },
 ]
