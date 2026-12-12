@@ -4,6 +4,7 @@ import { CatalogProductIndex, PostgresProductRepository } from '@comparador/cata
 import { MatchListing, PostgresManualMappings, PostgresReviewRepository } from '@comparador/matching'
 import { AssignProductToOffer, PostgresOfferRepository, PublishPendingEvents, RecordFetchFailure, RecordObservedOffer } from '@comparador/pricing'
 import { systemClock } from '@comparador/shared'
+import { applyReviewDecisions } from './apply-review-decisions.ts'
 import { loadConfig } from './config.ts'
 import { createLogger } from './logger.ts'
 import { RunCrawlCycle } from './run-crawl-cycle.ts'
@@ -25,13 +26,13 @@ async function main(): Promise<void> {
   const discoverer = new MecaDosJogosDiscoverer({ fetcher })
   const adapters = new Map<string, StoreAdapter>([[discoverer.storeId, new MecaDosJogosAdapter({ fetcher, clock: systemClock })]])
 
-  // Sem catálogo (Fase 2) não há jogos conhecidos: toda oferta cai na fila de revisão até ele existir.
-  log.warn('worker: catálogo ainda não existe; ofertas ficam sem jogo e vão para a fila de revisão (em memória)')
+  const reviews = new PostgresReviewRepository(db)
+  const assign = new AssignProductToOffer(offers, systemClock)
   const cycle = new RunCrawlCycle({
-    targets, adapters, clock: systemClock, logger: log, review: new PostgresReviewRepository(db),
+    targets, adapters, clock: systemClock, logger: log, review: reviews,
     record: new RecordObservedOffer(offers, systemClock),
     fail: new RecordFetchFailure(offers, systemClock),
-    assign: new AssignProductToOffer(offers, systemClock),
+    assign,
     match: new MatchListing(new PostgresManualMappings(db), new CatalogProductIndex(new PostgresProductRepository(db))),
     // sem broker ainda: o relay MARCA os eventos como publicados, então o payload inteiro vai para o log (única cópia). Troque por um publisher real antes de depender dos eventos.
     publish: new PublishPendingEvents(offers, { publish: async (batch) => batch.forEach((e) => log.info('evento', { type: e.type, eventId: e.eventId, event: e })) }, { clock: systemClock }),
@@ -44,7 +45,11 @@ async function main(): Promise<void> {
     { immediately: true },
   )
   scheduler.every(
-    { name: 'crawl', intervalMs: config.CRAWL_INTERVAL_SECONDS * 1000, task: async () => log.info('ciclo concluído', { ...(await cycle.execute(config.CRAWL_BATCH_SIZE)) }) },
+    { name: 'crawl', intervalMs: config.CRAWL_INTERVAL_SECONDS * 1000, task: async () => {
+        const decisions = await applyReviewDecisions({ reviews, assign, clock: systemClock, logger: log })
+        if (decisions.applied + decisions.failed > 0) log.info('decisões de revisão aplicadas', { ...decisions })
+        log.info('ciclo concluído', { ...(await cycle.execute(config.CRAWL_BATCH_SIZE)) })
+      } },
     { immediately: true },
   )
   log.info('worker iniciado')
