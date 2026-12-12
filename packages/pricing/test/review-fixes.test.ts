@@ -53,7 +53,7 @@ describe('correções da revisão', () => {
     await repo.add(Offer.firstObserved(KEY, o(10000, t(0))))
     await db.query(`INSERT INTO outbox (event_id, listing_key, type, payload, occurred_at) VALUES ('ruim', 'k', 'Foo', '{"type":"Foo"}', now())`)
     const delivered: string[] = []
-    const relay = new PublishPendingEvents(repo, { publish: async (e) => void delivered.push(...e.map((x) => x.eventId)) })
+    const relay = new PublishPendingEvents(repo, { publish: async (e) => void delivered.push(...e.map((x) => x.eventId)) }, { clock: { now: () => new Date() } })
     expect(await relay.execute()).toBe(1)
     expect(delivered).toHaveLength(1)
     expect((await db.query('SELECT 1 FROM outbox WHERE dead_at IS NOT NULL')).rows).toHaveLength(1)

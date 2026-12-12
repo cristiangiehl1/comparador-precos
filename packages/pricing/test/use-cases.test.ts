@@ -22,7 +22,7 @@ function slowReads(inner: InMemoryOfferRepository): OfferRepository {
   return {
     findByKey: async (k) => { const o = await inner.findByKey(k); await sleep(10); return o },
     add: (o) => inner.add(o), save: (o) => inner.save(o), history: (k) => inner.history(k),
-    pendingEvents: (n) => inner.pendingEvents(n), markEventsPublished: (ids) => inner.markEventsPublished(ids),
+    pendingEvents: (n) => inner.pendingEvents(n), claimPendingEvents: (n, now, l) => inner.claimPendingEvents(n, now, l), releaseEvents: (ids, t, c) => inner.releaseEvents(ids, t, c), markEventsPublished: (ids, t) => inner.markEventsPublished(ids, t),
   }
 }
 
@@ -82,7 +82,7 @@ describe('Outbox', () => {
     await record.execute({ ...base, observedAt: t(0) })
     const delivered: OfferEventRecord[] = []
     let failing = true
-    const relay = new PublishPendingEvents(repo, { publish: async (e) => { if (failing) throw new Error('fila fora'); delivered.push(...e) } })
+    const relay = new PublishPendingEvents(repo, { publish: async (e) => { if (failing) throw new Error('fila fora'); delivered.push(...e) } }, { clock: { now: () => new Date() } })
     await expect(relay.execute()).rejects.toThrow('fila fora')
     expect((await repo.pendingEvents(10)).length).toBeGreaterThan(0)
     failing = false

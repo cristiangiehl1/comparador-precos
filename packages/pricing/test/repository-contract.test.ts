@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const slowReads = (inner: OfferRepository): OfferRepository => ({
   findByKey: async (k) => { const o = await inner.findByKey(k); await sleep(10); return o },
   add: (o) => inner.add(o), save: (o) => inner.save(o), history: (k) => inner.history(k),
-  pendingEvents: (n) => inner.pendingEvents(n), markEventsPublished: (ids) => inner.markEventsPublished(ids),
+  pendingEvents: (n) => inner.pendingEvents(n), claimPendingEvents: (n, now, l) => inner.claimPendingEvents(n, now, l), releaseEvents: (ids, t, c) => inner.releaseEvents(ids, t, c), markEventsPublished: (ids, t) => inner.markEventsPublished(ids, t),
 })
 
 const closers: (() => Promise<void>)[] = []
@@ -91,10 +91,13 @@ describeEach(factories)('contrato de OfferRepository — %s', (_name, make) => {
     await repo.save(o)
     const delivered: OfferEventRecord[] = []
     let failing = true
-    const relay = new PublishPendingEvents(repo, { publish: async (e) => { if (failing) throw new Error('fila fora'); delivered.push(...e) } })
+    const relay = new PublishPendingEvents(repo, { publish: async (e) => { if (failing) throw new Error('fila fora'); delivered.push(...e) } }, { clock: { now: () => new Date() } })
     await expect(relay.execute()).rejects.toThrow('fila fora')
     failing = false
-    expect(await relay.execute()).toBeGreaterThanOrEqual(2)
+    // um evento por oferta por rodada (preserva a ordem); repete até esvaziar
+    let total = 0
+    for (let n = await relay.execute(); n > 0; n = await relay.execute()) total += n
+    expect(total).toBe(3)
     expect(await relay.execute()).toBe(0)
     expect(delivered.map((e) => e.type)).toEqual(['PriceChanged', 'PriceChanged', 'NewLowestPrice'])
     expect(delivered[1]).toMatchObject({ previous: { cents: 2619 }, current: { cents: 2000 } })

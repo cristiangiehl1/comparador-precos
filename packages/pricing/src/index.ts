@@ -4,7 +4,7 @@ export { InvalidObservationError, effectivePrice, type Observation } from './dom
 export { ConcurrencyError, AlreadyExistsError, InvalidSnapshotError, ProductConflictError, OfferNotFoundError } from './domain/errors.ts'
 export type { OfferEvent, OfferEventRecord } from './domain/events.ts'
 export type { PricePoint } from './domain/price-point.ts'
-export type { OfferRepository } from './domain/offer-repository.ts'
+export { MAX_DELIVERY_ATTEMPTS, type OfferRepository, type OutboxClaim } from './domain/offer-repository.ts'
 export type { EventPublisher } from './application/ports.ts'
 export { RecordObservedOffer, type RecordObservedOfferInput } from './application/record-observed-offer.ts'
 export { RecordFetchFailure } from './application/record-fetch-failure.ts'

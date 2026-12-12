@@ -1,10 +1,11 @@
 import type { SqlExecutor } from '@comparador/shared'
+import { randomUUID } from 'node:crypto'
 import { Money } from '@comparador/shared'
 import { AlreadyExistsError, ConcurrencyError } from '../domain/errors.ts'
 import type { OfferEventRecord } from '../domain/events.ts'
 import type { ListingKey } from '../domain/listing-key.ts'
 import { Offer, type OfferChanges, type OfferSnapshot } from '../domain/offer.ts'
-import type { OfferRepository } from '../domain/offer-repository.ts'
+import { MAX_DELIVERY_ATTEMPTS, type OfferRepository, type OutboxClaim } from '../domain/offer-repository.ts'
 import type { PricePoint } from '../domain/price-point.ts'
 import { decodeEvent, encodeEvent } from './event-codec.ts'
 
@@ -128,24 +129,88 @@ export class PostgresOfferRepository implements OfferRepository {
     return out
   }
 
-  async markEventsPublished(eventIds: string[]): Promise<void> {
+  async claimPendingEvents(limit: number, now: Date, leaseMs: number): Promise<OutboxClaim> {
+    // Só a "cabeça" de cada oferta (evento não publicado mais antigo) é elegível: preserva a ordem por oferta mesmo
+    // com relays concorrentes. A cabeça é achada por min(seq) por oferta (usa outbox_listing_idx; custo ~ lote, não ~ backlog),
+    // e published_at/dead_at são rechecados no WHERE externo porque o lock revalida a linha (EvalPlanQual) mas não a subquery.
+    const token = randomUUID()
+    const { rows } = await this.db.query<{ seq: number | string; event_id: string; payload: Record<string, unknown> | string }>(
+      `UPDATE outbox SET claimed_until = $2::timestamptz + make_interval(secs => $3::double precision), claim_token = $4
+       FROM (
+         SELECT o.seq FROM outbox o
+         WHERE o.published_at IS NULL AND o.dead_at IS NULL
+           AND (o.claimed_until IS NULL OR o.claimed_until <= $2::timestamptz)
+           AND o.seq = (SELECT min(p.seq) FROM outbox p WHERE p.listing_key = o.listing_key AND p.published_at IS NULL AND p.dead_at IS NULL)
+         ORDER BY o.seq
+         LIMIT $1
+         FOR UPDATE OF o SKIP LOCKED) due
+       WHERE outbox.seq = due.seq AND outbox.published_at IS NULL AND outbox.dead_at IS NULL
+       RETURNING outbox.seq, outbox.event_id, outbox.payload`,
+      [limit, now.toISOString(), leaseMs / 1000, token],
+    )
+    const sorted = [...rows].sort((x, y) => Number(x.seq) - Number(y.seq))
+    const events: OfferEventRecord[] = []
+    const poison: string[] = []
+    for (const r of sorted) {
+      try {
+        events.push(decodeEvent(typeof r.payload === 'string' ? (JSON.parse(r.payload) as Record<string, unknown>) : r.payload))
+      } catch {
+        poison.push(r.event_id) // não decodifica: quarentena, para não travar a fila
+      }
+    }
+    if (poison.length > 0) await this.db.query('UPDATE outbox SET dead_at = now(), claimed_until = NULL, claim_token = NULL WHERE event_id = ANY($1::text[]) AND claim_token = $2', [poison, token])
+    return { token, events }
+  }
+
+  async releaseEvents(eventIds: string[], token: string, countAttempt: boolean): Promise<void> {
     if (eventIds.length === 0) return
-    await this.db.query('UPDATE outbox SET published_at = now() WHERE event_id = ANY($1::text[]) AND published_at IS NULL', [eventIds])
+    await this.db.query(
+      `UPDATE outbox SET claimed_until = NULL, claim_token = NULL,
+         attempts = attempts + $4::int,
+         dead_at = CASE WHEN attempts + $4::int >= $3::int THEN now() ELSE dead_at END
+       WHERE event_id = ANY($1::text[]) AND claim_token = $2 AND published_at IS NULL`,
+      [eventIds, token, MAX_DELIVERY_ATTEMPTS, countAttempt ? 1 : 0],
+    )
+  }
+
+  async markEventsPublished(eventIds: string[], token: string): Promise<void> {
+    if (eventIds.length === 0) return
+    await this.db.query(
+      'UPDATE outbox SET published_at = now(), claimed_until = NULL, claim_token = NULL WHERE event_id = ANY($1::text[]) AND claim_token = $2 AND published_at IS NULL',
+      [eventIds, token],
+    )
   }
 
   private async appendSideEffects(tx: SqlExecutor, listingKey: string, c: OfferChanges): Promise<void> {
-    for (const p of c.newPoints) {
+    if (c.newPoints.length > 0) {
       await tx.query(
         `INSERT INTO price_points (listing_key, at, available, price_from_cents, price_to_cents, pix_price_cents)
-         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (listing_key, at, available) DO NOTHING`,
-        [listingKey, p.at.toISOString(), p.available, p.priceFrom.cents, p.priceTo.cents, p.pixPrice?.cents ?? null],
+         SELECT $1, p.at, p.available, p.price_from, p.price_to, p.pix
+         FROM unnest($2::timestamptz[], $3::boolean[], $4::int[], $5::int[], $6::int[]) AS p(at, available, price_from, price_to, pix)
+         ON CONFLICT (listing_key, at, available) DO NOTHING`,
+        [
+          listingKey,
+          c.newPoints.map((p) => p.at.toISOString()),
+          c.newPoints.map((p) => p.available),
+          c.newPoints.map((p) => p.priceFrom.cents),
+          c.newPoints.map((p) => p.priceTo.cents),
+          c.newPoints.map((p) => p.pixPrice?.cents ?? null),
+        ],
       )
     }
-    for (const e of c.events) {
+    if (c.events.length > 0) {
       await tx.query(
-        `INSERT INTO outbox (event_id, listing_key, type, payload, occurred_at) VALUES ($1,$2,$3,$4::jsonb,$5)
+        `INSERT INTO outbox (event_id, listing_key, type, payload, occurred_at)
+         SELECT e.event_id, $1, e.type, e.payload::jsonb, e.occurred_at
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::timestamptz[]) AS e(event_id, type, payload, occurred_at)
          ON CONFLICT (event_id) DO NOTHING`,
-        [e.eventId, listingKey, e.type, JSON.stringify(encodeEvent(e)), e.at.toISOString()],
+        [
+          listingKey,
+          c.events.map((e) => e.eventId),
+          c.events.map((e) => e.type),
+          c.events.map((e) => JSON.stringify(encodeEvent(e))),
+          c.events.map((e) => e.at.toISOString()),
+        ],
       )
     }
   }
