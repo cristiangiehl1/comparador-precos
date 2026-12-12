@@ -1,0 +1,13 @@
+{
+  "name": "@comparador/catalog",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@comparador/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@comparador/db": "workspace:*"
+  }
+}

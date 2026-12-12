@@ -1,0 +1,6 @@
+export { Product, toGtin14, MAX_NAME_LENGTH, type ProductKind, type ProductSnapshot } from './domain/product.ts'
+export { ProductAlreadyExistsError, type ProductRepository } from './domain/product-repository.ts'
+export { searchTokens, searchText, slugify } from './domain/search-text.ts'
+export { InMemoryProductRepository } from './infra/in-memory-product-repository.ts'
+export { PostgresProductRepository } from './infra/postgres-product-repository.ts'
+export { CatalogProductIndex, type CandidateView } from './infra/catalog-product-index.ts'
