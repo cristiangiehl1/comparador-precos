@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.14.0",
   "scripts": {
     "test": "node --test --test-global-setup=./test-support/global-setup.ts --test-timeout=60000 --test-concurrency=4 \"packages/*/test/**/*.test.ts\" \"apps/*/test/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @comparador/web typecheck"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
