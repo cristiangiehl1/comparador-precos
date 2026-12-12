@@ -1,0 +1,5 @@
+export { Gtin } from './domain/gtin.ts'
+export { normalizeTitle, titleSimilarity, analyzeTitle, MAX_TITLE_LENGTH } from './domain/title.ts'
+export type { Candidate, ProductIndex, ManualMappings, ListingToMatch, MatchResult } from './domain/ports.ts'
+export { MatchListing } from './application/match-listing.ts'
+export { InMemoryProductIndex, InMemoryManualMappings } from './infra/in-memory.ts'
