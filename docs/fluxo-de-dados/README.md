@@ -18,6 +18,7 @@ diagramas usam [Mermaid](https://mermaid.js.org) e renderizam direto no GitHub.
 | 5 | [Outbox e eventos](05-outbox-e-eventos.md) | Como as mudanças de preço viram eventos sem perda? |
 | 6 | [Agendamento e resiliência](06-agendamento-e-resiliencia.md) | Quando cada alvo é coletado; lease, backoff, disjuntor, desligamento |
 | 7 | [Modelo de dados](07-modelo-de-dados.md) | Quais tabelas existem e como se relacionam? |
+| 8 | [Seed do catálogo](08-seed-do-catalogo.md) | De onde vêm os primeiros jogos do catálogo? |
 
 ## Visão geral
 

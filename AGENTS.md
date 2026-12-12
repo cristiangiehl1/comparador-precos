@@ -84,6 +84,7 @@ O caminho completo de um preço, da loja até o banco, está documentado em **[`
 | [`05-outbox-e-eventos.md`](docs/fluxo-de-dados/05-outbox-e-eventos.md) | Outbox transacional, relay, ordem por oferta, quarentena |
 | [`06-agendamento-e-resiliencia.md`](docs/fluxo-de-dados/06-agendamento-e-resiliencia.md) | Worker, tiers, lease com dono, disjuntor, desligamento |
 | [`07-modelo-de-dados.md`](docs/fluxo-de-dados/07-modelo-de-dados.md) | Tabelas, restrições e relacionamentos |
+| [`08-seed-do-catalogo.md`](docs/fluxo-de-dados/08-seed-do-catalogo.md) | Seed inicial do catálogo a partir da Meca dos Jogos (`scripts/seed-catalog.ts`) |
 
 **Regra:** mudou o fluxo de extração, matching, persistência, eventos ou agendamento? Atualize o diagrama e o texto correspondentes **na mesma mudança**. Leia esses documentos antes de alterar qualquer uma dessas áreas.
 
@@ -171,7 +172,7 @@ Eventos reais do pricing: `PriceChanged`, `NewLowestPrice`, `AvailabilityChanged
 
 - Processo/entrypoint do worker e `pg-boss`/cron para disparar `syncDiscovery` e `RunCrawlCycle`.
 - `robots.txt` vivo (hoje espelho estático), `Crawl-delay`, `Retry-After`/429, ETag/`If-Modified-Since`, `AbortSignal`, observabilidade.
-- `catalog`: já existe (`Product`, repositórios, índice Postgres FTS, migração 005) e a fila de revisão/mapeamentos manuais são persistentes (migração 006). A decisão humana é aplicada na oferta com `override` (`apply-review-decisions`, migração 007). Faltam: seed/importação de jogos, invalidação de vínculos quando o catálogo muda e API de revisão.
+- `catalog`: já existe (`Product`, repositórios, índice Postgres FTS, migração 005) e a fila de revisão/mapeamentos manuais são persistentes (migração 006). A decisão humana é aplicada na oferta com `override` (`apply-review-decisions`, migração 007). Seed inicial por `scripts/seed-catalog.ts` (provisório, fonte: Meca dos Jogos). Faltam: fonte definitiva do catálogo, invalidação de vínculos quando o catálogo muda e API de revisão.
 - Adapters Amazon (Creators API) e Mercado Livre; outros adapters por plataforma.
 - API Fastify e front Next.js; read models ("melhores ofertas por jogo"); retenção/compactação de histórico; paginação.
 
