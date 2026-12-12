@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/index.ts",
   "dependencies": {
+    "@comparador/catalog": "workspace:*",
     "@comparador/ingestion": "workspace:*",
     "@comparador/matching": "workspace:*",
     "@comparador/pricing": "workspace:*",

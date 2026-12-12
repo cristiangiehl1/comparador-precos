@@ -23,6 +23,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@comparador/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@comparador/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -44,6 +47,16 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/catalog:
+    dependencies:
+      '@comparador/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@comparador/db':
+        specifier: workspace:*
+        version: link:../db
 
   packages/db:
     dependencies:
@@ -79,6 +92,10 @@ importers:
       '@comparador/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      '@comparador/db':
+        specifier: workspace:*
+        version: link:../db
 
   packages/pricing:
     dependencies:

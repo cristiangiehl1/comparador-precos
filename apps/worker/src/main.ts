@@ -1,11 +1,11 @@
 import { createPgExecutor, runMigrations } from '@comparador/db'
 import { MecaDosJogosAdapter, MecaDosJogosDiscoverer, PostgresCrawlTargetRepository, nodeFetcher, withThrottle, type StoreAdapter } from '@comparador/ingestion'
-import { InMemoryManualMappings, InMemoryProductIndex, MatchListing } from '@comparador/matching'
+import { CatalogProductIndex, PostgresProductRepository } from '@comparador/catalog'
+import { MatchListing, PostgresManualMappings, PostgresReviewRepository } from '@comparador/matching'
 import { AssignProductToOffer, PostgresOfferRepository, PublishPendingEvents, RecordFetchFailure, RecordObservedOffer } from '@comparador/pricing'
 import { systemClock } from '@comparador/shared'
 import { loadConfig } from './config.ts'
 import { createLogger } from './logger.ts'
-import { InMemoryReviewQueue } from './review-queue.ts'
 import { RunCrawlCycle } from './run-crawl-cycle.ts'
 import { Scheduler } from './scheduler.ts'
 import { syncDiscovery } from './sync-discovery.ts'
@@ -28,11 +28,11 @@ async function main(): Promise<void> {
   // Sem catálogo (Fase 2) não há jogos conhecidos: toda oferta cai na fila de revisão até ele existir.
   log.warn('worker: catálogo ainda não existe; ofertas ficam sem jogo e vão para a fila de revisão (em memória)')
   const cycle = new RunCrawlCycle({
-    targets, adapters, clock: systemClock, logger: log, review: new InMemoryReviewQueue(),
+    targets, adapters, clock: systemClock, logger: log, review: new PostgresReviewRepository(db),
     record: new RecordObservedOffer(offers, systemClock),
     fail: new RecordFetchFailure(offers, systemClock),
     assign: new AssignProductToOffer(offers, systemClock),
-    match: new MatchListing(new InMemoryManualMappings(), new InMemoryProductIndex([])),
+    match: new MatchListing(new PostgresManualMappings(db), new CatalogProductIndex(new PostgresProductRepository(db))),
     // sem broker ainda: o relay MARCA os eventos como publicados, então o payload inteiro vai para o log (única cópia). Troque por um publisher real antes de depender dos eventos.
     publish: new PublishPendingEvents(offers, { publish: async (batch) => batch.forEach((e) => log.info('evento', { type: e.type, eventId: e.eventId, event: e })) }, { clock: systemClock }),
     maxCycleMs: config.CRAWL_MAX_CYCLE_SECONDS * 1000,
