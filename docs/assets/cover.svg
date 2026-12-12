@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="t d">
+  <title id="t">Comparador de Jogos de Tabuleiro</title>
+  <desc id="d">Capa animada: dados, ficha de preço e gráfico de histórico de preços caindo.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/><stop offset="0.55" stop-color="#1e1b4b"/><stop offset="1" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.35"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.05"/>
+    </pattern>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="420" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="420" rx="18" fill="url(#grid)"/>
+
+  <!-- gráfico de histórico de preço (desenha a linha em loop) -->
+  <g transform="translate(560,70)">
+    <path d="M0 240 L0 60 L60 40 L120 90 L180 70 L240 130 L300 110 L360 170 L420 150 L480 200 L540 190 L600 215 L600 240 Z" fill="url(#area)">
+      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.25;0.5;0.9;1" dur="9s" repeatCount="indefinite"/>
+    </path>
+    <path d="M0 60 L60 40 L120 90 L180 70 L240 130 L300 110 L360 170 L420 150 L480 200 L540 190 L600 215"
+          fill="none" stroke="url(#line)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"
+          stroke-dasharray="900" stroke-dashoffset="900">
+      <animate attributeName="stroke-dashoffset" values="900;0;0;900" keyTimes="0;0.5;0.9;1" dur="9s" repeatCount="indefinite"/>
+    </path>
+    <!-- marcador do menor preço histórico -->
+    <g>
+      <circle cx="600" cy="215" r="9" fill="#34d399" filter="url(#glow)">
+        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.48;0.55;0.9;1" dur="9s" repeatCount="indefinite"/>
+        <animate attributeName="r" values="9;14;9" dur="1.6s" repeatCount="indefinite"/>
+      </circle>
+      <g>
+        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.5;0.58;0.9;1" dur="9s" repeatCount="indefinite"/>
+        <rect x="470" y="228" width="140" height="34" rx="17" fill="#064e3b" stroke="#34d399"/>
+        <text x="540" y="251" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#a7f3d0">menor preço!</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- dado 1 -->
+  <g transform="translate(110,250)">
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 -14;0 0" dur="3.2s" repeatCount="indefinite"/>
+      <g transform="rotate(-14)">
+        <animateTransform attributeName="transform" type="rotate" values="-14;-6;-14" dur="3.2s" repeatCount="indefinite"/>
+        <rect x="0" y="0" width="86" height="86" rx="16" fill="#f8fafc"/>
+        <g fill="#1e1b4b"><circle cx="22" cy="22" r="7"/><circle cx="64" cy="22" r="7"/><circle cx="43" cy="43" r="7"/><circle cx="22" cy="64" r="7"/><circle cx="64" cy="64" r="7"/></g>
+      </g>
+    </g>
+  </g>
+  <!-- dado 2 -->
+  <g transform="translate(250,300)">
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 -10;0 0" dur="2.6s" begin="0.6s" repeatCount="indefinite"/>
+      <g transform="rotate(12)">
+        <rect x="0" y="0" width="64" height="64" rx="13" fill="#e0e7ff"/>
+        <g fill="#312e81"><circle cx="18" cy="18" r="5.5"/><circle cx="46" cy="46" r="5.5"/><circle cx="32" cy="32" r="5.5"/></g>
+      </g>
+    </g>
+  </g>
+
+  <!-- ficha de preço -->
+  <g transform="translate(300,60)">
+    <g>
+      <animateTransform attributeName="transform" type="rotate" values="-6 40 0;6 40 0;-6 40 0" dur="4s" repeatCount="indefinite"/>
+      <line x1="40" y1="-60" x2="40" y2="0" stroke="#94a3b8" stroke-width="2"/>
+      <path d="M0 20 L40 0 L90 0 Q104 0 104 14 L104 66 Q104 80 90 80 L40 80 Q26 80 20 70 Z" fill="#fbbf24"/>
+      <circle cx="40" cy="14" r="5" fill="#0f172a"/>
+      <text x="62" y="46" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="800" fill="#1e1b4b">R$</text>
+      <text x="62" y="68" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e1b4b">-25%</text>
+    </g>
+  </g>
+
+  <!-- título -->
+  <text x="60" y="130" font-family="Segoe UI, Arial, sans-serif" font-size="58" font-weight="800" fill="#f8fafc">Comparador de Jogos</text>
+  <text x="60" y="196" font-family="Segoe UI, Arial, sans-serif" font-size="58" font-weight="800" fill="url(#line)">de Tabuleiro</text>
+  <text x="60" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#c7d2fe">Encontre o melhor preço, com histórico, nas lojas do Brasil</text>
+
+  <!-- etiquetas -->
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600">
+    <rect x="60" y="360" width="104" height="30" rx="15" fill="#ffffff" fill-opacity="0.1"/><text x="112" y="380" text-anchor="middle" fill="#e0e7ff">DDD</text>
+    <rect x="176" y="360" width="150" height="30" rx="15" fill="#ffffff" fill-opacity="0.1"/><text x="251" y="380" text-anchor="middle" fill="#e0e7ff">Histórico de preço</text>
+    <rect x="338" y="360" width="108" height="30" rx="15" fill="#ffffff" fill-opacity="0.1"/><text x="392" y="380" text-anchor="middle" fill="#e0e7ff">Matching GTIN</text>
+  </g>
+</svg>
