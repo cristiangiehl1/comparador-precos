@@ -1,7 +1,7 @@
 import type { DiscoveredProduct, DiscoveryResult, ProductUrlDiscoverer } from '../../domain/product-discoverer.ts'
 import { StoreFetchError, type HttpFetcher } from '../../domain/store-adapter.ts'
 import { parseSitemapIndex, parseUrlset } from '../sitemap/parse-sitemap.ts'
-import { ALLOWED_HOSTS, SITEMAP_URL, USER_AGENT } from './constants.ts'
+import { ALLOWED_HOSTS, SITEMAP_PRODUCTS_URL, SITEMAP_URL, USER_AGENT } from './constants.ts'
 import { STORE_ID } from './parse-product-page.ts'
 import { assertProductUrl } from './product-url.ts'
 
@@ -33,7 +33,12 @@ export class MecaDosJogosDiscoverer implements ProductUrlDiscoverer {
     const all = parseSitemapIndex(indexXml)
     if (all.length === 0) throw new StoreFetchError('Índice de sitemap sem nenhum <sitemap>', this.storeId)
 
-    const children = all.filter((loc) => this.isOwnProductSitemap(loc))
+    let children = all.filter((loc) => this.isOwnProductSitemap(loc))
+    if (children.length === 0) {
+      // sem falha silenciosa: o índice não lista sitemap de produtos (visto em produção); tenta o endereço padrão da plataforma
+      errors.push('índice de sitemap sem sitemap de produtos; usando o endereço padrão da plataforma')
+      children = [SITEMAP_PRODUCTS_URL]
+    }
     if (children.length > MAX_SITEMAPS) truncated = true
 
     const found = new Map<string, DiscoveredProduct>()

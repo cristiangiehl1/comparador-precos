@@ -54,6 +54,18 @@ describe('MecaDosJogosDiscoverer', () => {
     <sitemap><loc>https://evil.example.com/sitemap.products.xml?p=9</loc></sitemap>
   </sitemapindex>`
 
+  it('índice sem sitemap de produtos: usa o endereço padrão e REGISTRA o problema (sem falha silenciosa)', async () => {
+    const discoverer = new MecaDosJogosDiscoverer({
+      fetcher: fetcherFor({
+        'https://www.mecadosjogos.com.br/sitemap.xml': '<sitemapindex><sitemap><loc>https://www.mecadosjogos.com.br/sitemap.sections.xml</loc></sitemap><sitemap><loc>https://cdn.entrypoint.directory/x/sitemap.xml</loc></sitemap></sitemapindex>',
+        'https://www.mecadosjogos.com.br/sitemap.products.xml': urlset(['/jogo-a-p1']),
+      }),
+    })
+    const found = await discoverer.discoverProductUrls()
+    expect(found.products.map((p) => p.url)).toEqual(['https://www.mecadosjogos.com.br/jogo-a-p1'])
+    expect(found.errors.join(' ')).toMatch(/sem sitemap de produtos/)
+  })
+
   it('segue só os sitemaps de produtos do mesmo domínio e devolve URLs de produto', async () => {
     const seen: string[] = []
     const discoverer = new MecaDosJogosDiscoverer({
