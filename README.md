@@ -312,6 +312,7 @@ Escopo, critérios de aceite e riscos de cada etapa em [`docs/ROADMAP.md`](docs/
 | [`AGENTS.md`](AGENTS.md) | Subdomínios, mapa de contextos, regras de código, glossário, pendências |
 | [`CLAUDE.md`](CLAUDE.md) | Instruções para o Claude Code (importa o `AGENTS.md`) |
 | [`docs/fluxo-de-dados/`](docs/fluxo-de-dados/README.md) | Fluxo de extração e persistência em Mermaid: descoberta, coleta, preços, matching, outbox, agendamento e modelo de dados |
+| [`docs/api/`](docs/api/README.md) | API Fastify: rotas, decisões, configuração e como rodar |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Planejamento das próximas etapas |
 
 <div align="center">

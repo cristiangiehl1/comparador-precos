@@ -157,7 +157,9 @@ Pacotes (todos com testes; `pnpm test`, `pnpm typecheck`):
 - `packages/ingestion` (supporting): `StoreAdapter`, `ProductUrlDiscoverer`, `HttpFetcher`; loja **Meca dos Jogos** (microdata schema.org com GTIN; sitemap; robots RFC 9309 embutido); `nodeFetcher` (redirects só para hosts permitidos, limite de corpo/tempo) e `withThrottle`; agendamento (`CrawlTarget`: faixas HOT/WARM/COLD, jitter, backoff exponencial) com repositório em memória e Postgres (claim com `FOR UPDATE SKIP LOCKED` + lease).
 - `packages/pricing` (core): agregado `Offer` (concorrência otimista por `version`, histórico só quando muda, preço efetivo = min(por, Pix), observação atrasada, falhas tipadas), outbox transacional + `PublishPendingEvents`, repositórios em memória e Postgres com a MESMA suíte de contrato.
 - `packages/matching` (core): `Gtin` (checksum + faixas não globais), `MatchListing` (manual > GTIN único sem conflito de título; nome só sugere), `MatchResult` auditável.
-- `apps/worker`: `syncDiscovery` e `RunCrawlCycle` (composition root: ingestion -> pricing -> matching -> outbox; fila de revisão em memória).
+- `apps/api` (Fastify + zod + Swagger): busca/lista/detalhe de jogos, histórico, lojas e revisão administrativa. Documentação em [`docs/api/README.md`](docs/api/README.md).
+- `apps/api` (Fastify + zod + Swagger): busca/lista/detalhe de jogos, histórico, lojas e revisão administrativa. Documentação em [`docs/api/README.md`](docs/api/README.md).
+- `apps/worker`: `syncDiscovery` e `RunCrawlCycle` (composition root: ingestion -> pricing -> matching -> outbox; catálogo e fila de revisão persistentes).
 
 Eventos reais do pricing: `PriceChanged`, `NewLowestPrice`, `AvailabilityChanged`, `OfferMatched` (com `eventId` determinístico; entrega at-least-once, consumidor deduplica).
 
@@ -174,7 +176,7 @@ Eventos reais do pricing: `PriceChanged`, `NewLowestPrice`, `AvailabilityChanged
 - `robots.txt` vivo (hoje espelho estático), `Crawl-delay`, `Retry-After`/429, ETag/`If-Modified-Since`, `AbortSignal`, observabilidade.
 - `catalog`: já existe (`Product`, repositórios, índice Postgres FTS, migração 005) e a fila de revisão/mapeamentos manuais são persistentes (migração 006). A decisão humana é aplicada na oferta com `override` (`apply-review-decisions`, migração 007). Seed inicial por `scripts/seed-catalog.ts` (provisório, fonte: Meca dos Jogos). Faltam: fonte definitiva do catálogo, invalidação de vínculos quando o catálogo muda e API de revisão.
 - Adapters Amazon (Creators API) e Mercado Livre; outros adapters por plataforma.
-- API Fastify e front Next.js; read models ("melhores ofertas por jogo"); retenção/compactação de histórico; paginação.
+- Front Next.js; read model dedicado alimentado pelo outbox (a API consulta as tabelas de escrita); ("melhores ofertas por jogo"); retenção/compactação de histórico; paginação.
 
 ### Pendências apontadas pelas revisões críticas e ainda NÃO corrigidas
 

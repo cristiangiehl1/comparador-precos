@@ -86,6 +86,8 @@ competitivo: primeiro o que sustenta a confiança nos dados (core), depois o que
 
 ## Fase 3 · API (Fastify)
 
+> **Status:** primeira entrega feita (rotas públicas, revisão administrativa, OpenAPI, limite de taxa; ver [`docs/api/`](api/README.md)). Faltam read model dedicado alimentado pelo outbox, ETag e CDN.
+
 **Objetivo:** expor leitura rápida e documentada.
 
 **Escopo**
