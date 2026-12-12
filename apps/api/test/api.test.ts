@@ -1,5 +1,6 @@
 import { after, describe, it } from 'node:test'
 import { expect } from '../../../test-support/expect.ts'
+import { PostgresClickRepository, PostgresOfferDirectory, ResolveOfferRedirect } from '@comparador/affiliate'
 import { PostgresProductRepository, Product } from '@comparador/catalog'
 import { createTestDb } from '@comparador/db'
 import { PostgresReviewRepository, type ReviewEnqueue } from '@comparador/matching'
@@ -14,12 +15,15 @@ after(async () => { for (const c of closers) await c() })
 const NOW = new Date(Date.UTC(2026, 11, 12, 12))
 const KEY = 'chave-de-teste-com-16+'
 
-async function setup(opts: { adminApiKey?: string; rateLimitPerMinute?: number } = {}) {
+async function setup(opts: { adminApiKey?: string; rateLimitPerMinute?: number; redirectPerMinute?: number } = {}) {
   const t = await createTestDb()
   const products = new PostgresProductRepository(t.db)
   const offers = new PostgresOfferRepository(t.db)
   const reviews = new PostgresReviewRepository(t.db)
-  const app = await buildApp({ db: t.db, products, reviews, clock: { now: () => NOW }, ...opts })
+  const clicks = new PostgresClickRepository(t.db)
+  const policy = { storeId: 'lojaa', allowedHosts: ['lojaa.com'], params: { utm_source: 'comparador' } }
+  const redirect = new ResolveOfferRedirect({ offers: new PostgresOfferDirectory(t.db), clicks, policies: [policy], clock: { now: () => NOW }, hashSecret: 'segredo-de-teste-1234' })
+  const app = await buildApp({ db: t.db, products, reviews, clock: { now: () => NOW }, redirect, clicks, ...opts })
   closers.push(async () => { await app.close(); await t.close() })
 
   await products.add(Product.create({ id: 'catan', name: 'Catan', kind: 'BASE', gtins: ['7908704602335'] }))
@@ -48,7 +52,7 @@ describe('API pública', () => {
     expect((await app.inject('/docs')).statusCode).toBeGreaterThanOrEqual(200)
     const spec = json(await app.inject('/docs/json'))
     expect(spec.openapi).toMatch(/^3\./)
-    expect(Object.keys(spec.paths).sort()).toEqual(['/v1/admin/reviews', '/v1/admin/reviews/decision', '/v1/games', '/v1/games/{slug}', '/v1/games/{slug}/price-history', '/v1/stores'])
+    expect(Object.keys(spec.paths).sort()).toEqual(['/go/{offerId}', '/v1/admin/clicks', '/v1/admin/reviews', '/v1/admin/reviews/decision', '/v1/games', '/v1/games/{slug}', '/v1/games/{slug}/price-history', '/v1/stores'])
     expect(spec.components.securitySchemes.apiKey.name).toBe('x-api-key')
     expect(spec.paths['/v1/games'].get.responses['200']).toBeDefined()
   })
@@ -154,6 +158,46 @@ describe('API administrativa (revisão)', () => {
     expect(again.statusCode).toBe(409)
     expect(json(again).error.code).toBe('REVIEW_NOT_PENDING')
     expect((await decide({ action: 'approve', storeId: 'lojaa' })).statusCode).toBe(400)
+  })
+})
+
+describe('redirecionamento de afiliado (/go)', () => {
+  it('redireciona para a oferta com os parâmetros, registra o clique e nunca guarda o IP', async () => {
+    const { app } = await setup({ adminApiKey: KEY })
+    const g = json(await app.inject('/v1/games/catan'))
+    const offer = g.offers.find((o: { storeId: string }) => o.storeId === 'lojaa')
+    expect(offer.offerId).toMatch(/^[a-f0-9]{24}$/)
+    const r = await app.inject({ url: `/go/${offer.offerId}`, headers: { 'user-agent': 'Teste/1.0' }, remoteAddress: '203.0.113.9' })
+    expect(r.statusCode).toBe(302)
+    expect(r.headers.location).toBe('https://lojaa.com/catan-p1?utm_source=comparador')
+    expect(r.headers['cache-control']).toBe('no-store')
+    expect(r.headers['x-robots-tag']).toContain('noindex')
+    const s = json(await app.inject({ url: '/v1/admin/clicks?days=1', headers: { 'x-api-key': KEY } }))
+    expect(s).toEqual({ days: 1, byStore: [{ storeId: 'lojaa', clicks: 1, uniques: 1 }], topProducts: [{ productId: 'catan', clicks: 1 }] })
+  })
+  it('id desconhecido, malformado ou de loja sem política: 404/400, nunca redireciona (sem open redirect)', async () => {
+    const { app } = await setup()
+    const g = json(await app.inject('/v1/games/catan'))
+    const semPolitica = g.offers.find((o: { storeId: string }) => o.storeId === 'lojab')
+    expect((await app.inject(`/go/${semPolitica.offerId}`)).statusCode).toBe(404)
+    expect((await app.inject(`/go/${'0'.repeat(24)}`)).statusCode).toBe(404)
+    for (const bad of ['https://evil.com', '..%2F..%2Fx', 'XYZ', `${'a'.repeat(23)}`]) {
+      const r = await app.inject(`/go/${bad}`)
+      expect(r.statusCode, bad).toBeGreaterThanOrEqual(400)
+      expect(r.headers.location).toBeUndefined()
+    }
+    expect((await app.inject({ url: '/go/?next=https://evil.com' })).headers.location).toBeUndefined()
+  })
+  it('limite de taxa próprio no /go', async () => {
+    const { app } = await setup({ redirectPerMinute: 2 })
+    const id = json(await app.inject('/v1/games/catan')).offers.find((o: { storeId: string }) => o.storeId === 'lojaa').offerId
+    expect((await app.inject(`/go/${id}`)).statusCode).toBe(302)
+    expect((await app.inject(`/go/${id}`)).statusCode).toBe(302)
+    expect((await app.inject(`/go/${id}`)).statusCode).toBe(429)
+  })
+  it('resumo de cliques exige a chave', async () => {
+    const { app } = await setup({ adminApiKey: KEY })
+    expect((await app.inject('/v1/admin/clicks')).statusCode).toBe(401)
   })
 })
 

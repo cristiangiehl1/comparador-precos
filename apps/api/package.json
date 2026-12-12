@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/index.ts",
   "dependencies": {
+    "@comparador/affiliate": "workspace:*",
     "@comparador/api-contract": "workspace:*",
     "@comparador/catalog": "workspace:*",
     "@comparador/db": "workspace:*",

@@ -49,15 +49,15 @@ export class ReadModel {
   /** Disponíveis primeiro, do menor para o maior preço efetivo. */
   async offersOf(productId: string) {
     const { rows } = await this.db.query<{
-      store_id: string; url: string; available: boolean; price_from_cents: number; price_to_cents: number; pix_price_cents: number | null
+      public_id: string; store_id: string; url: string; available: boolean; price_from_cents: number; price_to_cents: number; pix_price_cents: number | null
       effective: number; lowest_effective_cents: number | null; observed_at: Date | string
     }>(
-      `SELECT o.store_id, o.url, o.available, o.price_from_cents, o.price_to_cents, o.pix_price_cents, ${EFFECTIVE} AS effective, o.lowest_effective_cents, o.observed_at
+      `SELECT o.public_id, o.store_id, o.url, o.available, o.price_from_cents, o.price_to_cents, o.pix_price_cents, ${EFFECTIVE} AS effective, o.lowest_effective_cents, o.observed_at
        FROM offers o WHERE o.product_id = $1 ORDER BY o.available DESC, effective ASC, o.store_id, o.url`,
       [productId],
     )
     return rows.map((r) => ({
-      storeId: r.store_id, url: r.url, available: r.available, priceFromCents: r.price_from_cents, priceToCents: r.price_to_cents,
+      offerId: r.public_id, storeId: r.store_id, url: r.url, available: r.available, priceFromCents: r.price_from_cents, priceToCents: r.price_to_cents,
       pixPriceCents: r.pix_price_cents, effectivePriceCents: r.effective, lowestEffectivePriceCents: r.lowest_effective_cents,
       observedAt: new Date(r.observed_at).toISOString(),
     }))

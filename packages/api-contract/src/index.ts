@@ -33,6 +33,8 @@ export const Page = z.object({
 export const GameList = z.object({ items: z.array(GameSummary), page: Page })
 
 export const Offer = z.object({
+  /** Id público e opaco da oferta; o link para a loja é sempre `/go/{offerId}` (nunca a URL da loja direto). */
+  offerId: z.string().regex(/^[a-f0-9]{24}$/),
   storeId: z.string(),
   url: z.string(),
   available: z.boolean(),
@@ -89,6 +91,12 @@ export const ReviewDecision = z.discriminatedUnion('action', [
   z.object({ action: z.literal('approve'), storeId: z.string().min(1), url: z.url(), productId: z.string().min(1), decidedBy: z.string().min(1).max(100) }),
   z.object({ action: z.literal('reject'), storeId: z.string().min(1), url: z.url(), decidedBy: z.string().min(1).max(100) }),
 ])
+
+export const ClickSummary = z.object({
+  days: z.number().int(),
+  byStore: z.array(z.object({ storeId: z.string(), clicks: z.number().int(), uniques: z.number().int().describe('IPs pseudonimizados distintos (por dia)') })),
+  topProducts: z.array(z.object({ productId: z.string(), clicks: z.number().int() })),
+})
 
 export type GameListResponse = z.infer<typeof GameList>
 export type GameSummaryResponse = z.infer<typeof GameSummary>

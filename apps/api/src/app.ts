@@ -1,3 +1,4 @@
+import type { ClickRepository, ResolveOfferRedirect } from '@comparador/affiliate'
 import type { ProductRepository } from '@comparador/catalog'
 import type { ReviewRepository } from '@comparador/matching'
 import { ReviewNotPendingError } from '@comparador/matching'
@@ -11,15 +12,23 @@ import { HttpError } from './errors.ts'
 import { ReadModel } from './read/queries.ts'
 import { adminRoutes } from './routes/admin.ts'
 import { publicRoutes } from './routes/public.ts'
+import { redirectRoutes } from './routes/redirect.ts'
 
 export interface AppDeps {
   db: SqlExecutor
   products: ProductRepository
   reviews: ReviewRepository
+  /** Redirecionamento de afiliado e leitura dos cliques. */
+  redirect: ResolveOfferRedirect
+  clicks: Pick<ClickRepository, 'summary'>
   clock: Clock
   adminApiKey?: string | undefined
   /** Requisições por minuto por IP. */
   rateLimitPerMinute?: number
+  /** Limite de `/go/:offerId` por IP por minuto. */
+  redirectPerMinute?: number
+  /** Proxies confiáveis (IP/CIDR) para o IP real via X-Forwarded-For. Sem isso, usa o IP do socket. */
+  trustProxy?: string | undefined
   logger?: boolean | { level: string }
 }
 
@@ -27,14 +36,14 @@ const body = (code: string, message: string, details?: unknown) => ({ error: { c
 
 /** Monta a aplicação (sem abrir porta): as rotas só adaptam e validam; regra de negócio fica nos pacotes. */
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 16 * 1024 })
+  const app = Fastify({ logger: deps.logger ?? false, bodyLimit: 16 * 1024, ...(deps.trustProxy ? { trustProxy: deps.trustProxy } : {}) })
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
 
   await app.register(fastifySwagger, {
     openapi: {
       info: { title: 'Comparador de Jogos de Tabuleiro', description: 'Leitura de jogos, ofertas e histórico de preço; revisão de vínculos.', version: '0.1.0' },
-      tags: [{ name: 'Jogos' }, { name: 'Lojas' }, { name: 'Revisão', description: 'Rotas administrativas (header `x-api-key`)' }],
+      tags: [{ name: 'Jogos' }, { name: 'Lojas' }, { name: 'Afiliação', description: 'Redirecionamento para as lojas (links podem ser de afiliado)' }, { name: 'Revisão', description: 'Rotas administrativas (header `x-api-key`)' }],
       components: { securitySchemes: { apiKey: { type: 'apiKey', in: 'header', name: 'x-api-key' } } },
     },
     transform: jsonSchemaTransform,
@@ -65,6 +74,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const read = new ReadModel(deps.db)
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }))
   await app.register(publicRoutes(read, deps.clock))
-  await app.register(adminRoutes({ apiKey: deps.adminApiKey, products: deps.products, reviews: deps.reviews, clock: deps.clock }))
+  await app.register(redirectRoutes(deps.redirect, deps.redirectPerMinute ?? 30))
+  await app.register(adminRoutes({ apiKey: deps.adminApiKey, products: deps.products, reviews: deps.reviews, clicks: deps.clicks, clock: deps.clock }))
   return app
 }

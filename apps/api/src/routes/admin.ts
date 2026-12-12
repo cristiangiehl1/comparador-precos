@@ -6,7 +6,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from '@fastify/type-provider-zod'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
-import { ErrorSchema, ReviewDecision, ReviewItem } from '@comparador/api-contract'
+import type { ClickRepository } from '@comparador/affiliate'
+import { ClickSummary, ErrorSchema, ReviewDecision, ReviewItem } from '@comparador/api-contract'
 
 const digest = (s: string): Buffer => createHash('sha256').update(s).digest()
 
@@ -15,6 +16,7 @@ export interface AdminDeps {
   apiKey: string | undefined
   products: Pick<ProductRepository, 'findById'>
   reviews: ReviewRepository
+  clicks: Pick<ClickRepository, 'summary'>
   clock: Clock
 }
 
@@ -47,6 +49,20 @@ export function adminRoutes(deps: AdminDeps) {
             candidates: i.result.kind === 'needs_review' ? i.result.candidates : [],
           })),
         }
+      },
+    })
+
+    r.get('/v1/admin/clicks', {
+      schema: {
+        tags: ['Afiliação'],
+        summary: 'Cliques nos links de loja (pseudonimizados)',
+        security,
+        querystring: z.object({ days: z.coerce.number().int().min(1).max(365).default(30) }),
+        response: { 200: ClickSummary, 401: ErrorSchema, 503: ErrorSchema },
+      },
+      handler: async (req) => {
+        const { days } = req.query
+        return { days, ...(await deps.clicks.summary(new Date(deps.clock.now().getTime() - days * 86_400_000))) }
       },
     })
 
