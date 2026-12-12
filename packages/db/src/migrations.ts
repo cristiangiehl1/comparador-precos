@@ -86,4 +86,52 @@ DROP INDEX crawl_targets_due_idx;
 CREATE INDEX crawl_targets_due_idx ON crawl_targets (next_run_at) WHERE status = 'ACTIVE';
 `,
   },
+  {
+    id: '005_catalog',
+    sql: `
+CREATE TABLE products (
+  id          text        PRIMARY KEY,
+  slug        text        NOT NULL CONSTRAINT products_slug_key UNIQUE,
+  name        text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  kind        text        NOT NULL CHECK (kind IN ('BASE', 'EXPANSION')),
+  name_search text        NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX products_search_idx ON products USING gin (to_tsvector('simple', name_search));
+CREATE TABLE product_gtins (
+  gtin       text NOT NULL CHECK (gtin ~ '^[0-9]{14}$'),
+  product_id text NOT NULL REFERENCES products (id),
+  PRIMARY KEY (gtin, product_id)
+);
+CREATE INDEX product_gtins_product_idx ON product_gtins (product_id);
+`,
+  },
+  {
+    id: '006_matching_review',
+    sql: `
+CREATE TABLE manual_mappings (
+  store_id   text        NOT NULL,
+  url        text        NOT NULL,
+  product_id text        NOT NULL,
+  decided_by text,
+  decided_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, url)
+);
+CREATE TABLE review_items (
+  store_id   text        NOT NULL,
+  url        text        NOT NULL,
+  title      text        NOT NULL,
+  status     text        NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+  result     jsonb       NOT NULL,
+  product_id text,
+  decided_by text,
+  decided_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, url),
+  CHECK ((status = 'PENDING') = (decided_at IS NULL))
+);
+CREATE INDEX review_items_pending_idx ON review_items (created_at) WHERE status = 'PENDING';
+`,
+  },
 ]
