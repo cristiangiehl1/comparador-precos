@@ -3,3 +3,6 @@ export { normalizeTitle, titleSimilarity, analyzeTitle, MAX_TITLE_LENGTH } from 
 export type { Candidate, ProductIndex, ManualMappings, ListingToMatch, MatchResult } from './domain/ports.ts'
 export { MatchListing } from './application/match-listing.ts'
 export { InMemoryProductIndex, InMemoryManualMappings } from './infra/in-memory.ts'
+export { ReviewNotPendingError, type ReviewStatus, type ReviewReason, type ReviewEnqueue, type ReviewRecord, type ReviewRepository } from './domain/review.ts'
+export { InMemoryReviewRepository } from './infra/in-memory-review.ts'
+export { PostgresReviewRepository, PostgresManualMappings } from './infra/postgres-review.ts'
