@@ -9,6 +9,7 @@ export function OffersTable({ offers, stores }: { offers: OfferResponse[]; store
   if (offers.length === 0) return <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">Ainda não há ofertas para este jogo.</p>
   const best = offers.find((o) => o.available)?.effectivePriceCents
   return (
+    <div>
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Ofertas do jogo, da mais barata para a mais cara</caption>
@@ -40,7 +41,7 @@ export function OffersTable({ offers, stores }: { offers: OfferResponse[]; store
                 <td className="px-4 py-3 text-muted-foreground">{o.lowestEffectivePriceCents === null ? '—' : formatBRL(o.lowestEffectivePriceCents)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{formatDate(o.observedAt)}</td>
                 <td className="px-4 py-3 text-right">
-                  <a href={o.url} target="_blank" rel="noopener noreferrer nofollow sponsored" className="inline-flex items-center gap-1 rounded-md font-medium text-primary underline-offset-4 hover:underline">
+                  <a href={`/go/${o.offerId}`} target="_blank" rel="noopener noreferrer nofollow sponsored" className="inline-flex items-center gap-1 rounded-md font-medium text-primary underline-offset-4 hover:underline">
                     Ver na loja<span className="sr-only"> {name} (abre em nova aba)</span><ExternalLink aria-hidden className="size-3.5" />
                   </a>
                 </td>
@@ -49,6 +50,8 @@ export function OffersTable({ offers, stores }: { offers: OfferResponse[]; store
           })}
         </tbody>
       </table>
+    </div>
+    <p className="mt-2 text-xs text-muted-foreground">Os botões “Ver na loja” podem usar links de afiliado: se você comprar, podemos receber uma comissão, sem custo extra e sem alterar o preço mostrado.</p>
     </div>
   )
 }

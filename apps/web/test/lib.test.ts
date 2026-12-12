@@ -79,8 +79,8 @@ describe('gráfico', () => {
 
 describe('SEO', () => {
   const game = { id: 'c', slug: 'catan', name: 'Catan', kind: 'BASE' as const, gtins: ['07908704602335'], offers: [
-    { storeId: 's', url: 'https://x', available: true, priceFromCents: 30000, priceToCents: 21000, pixPriceCents: 18000, effectivePriceCents: 18000, lowestEffectivePriceCents: 17000, observedAt: '2026-12-12T00:00:00Z' },
-    { storeId: 't', url: 'https://y', available: false, priceFromCents: 1, priceToCents: 1, pixPriceCents: null, effectivePriceCents: 100, lowestEffectivePriceCents: null, observedAt: '2026-12-12T00:00:00Z' },
+    { offerId: 'a'.repeat(24), storeId: 's', url: 'https://x', available: true, priceFromCents: 30000, priceToCents: 21000, pixPriceCents: 18000, effectivePriceCents: 18000, lowestEffectivePriceCents: 17000, observedAt: '2026-12-12T00:00:00Z' },
+    { offerId: 'b'.repeat(24), storeId: 't', url: 'https://y', available: false, priceFromCents: 1, priceToCents: 1, pixPriceCents: null, effectivePriceCents: 100, lowestEffectivePriceCents: null, observedAt: '2026-12-12T00:00:00Z' },
   ] }
   it('Product com AggregateOffer só das ofertas disponíveis', () => {
     const j = gameJsonLd(game, 'https://site.com/') as { offers: Record<string, unknown>; url: string; gtin: string }

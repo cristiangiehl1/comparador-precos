@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
       { source: '/api/v1/games', destination: `${API_URL}/v1/games` },
       { source: '/api/v1/games/:path*', destination: `${API_URL}/v1/games/:path*` },
       { source: '/api/v1/stores', destination: `${API_URL}/v1/stores` },
+      // redirecionamento de afiliado: o destino é decidido pela API a partir da oferta (id opaco), nunca por parâmetro
+      { source: '/go/:offerId', destination: `${API_URL}/go/:offerId` },
     ]
   },
   async headers() {

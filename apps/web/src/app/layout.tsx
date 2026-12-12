@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Providers>{children}</Providers>
         </main>
         <footer className="mx-auto max-w-5xl px-4 pb-10 text-xs text-muted-foreground">
-          Preços coletados automaticamente e podem mudar na loja. Confira o valor final no site do vendedor.
+          Preços coletados automaticamente e podem mudar na loja. Confira o valor final no site do vendedor. Alguns links para lojas podem ser de afiliado.
         </footer>
       </body>
     </html>
