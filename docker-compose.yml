@@ -1,0 +1,20 @@
+# Postgres de desenvolvimento. Porta 5433 no host para não colidir com outro Postgres local na 5432.
+# Os testes NÃO usam este serviço: o globalSetup sobe um container próprio (Testcontainers) em porta aleatória.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: comparador
+      POSTGRES_PASSWORD: comparador
+      POSTGRES_DB: comparador
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U comparador"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:
