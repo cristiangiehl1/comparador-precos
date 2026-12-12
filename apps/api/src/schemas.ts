@@ -1,0 +1,90 @@
+import { z } from 'zod'
+
+/** Erro padronizado de toda a API. */
+export const ErrorSchema = z.object({
+  error: z.object({
+    code: z.string().describe('Código estável para tratar no cliente'),
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+})
+
+export const GameKind = z.enum(['BASE', 'EXPANSION'])
+
+const cents = z.number().int().nonnegative().describe('Valor em centavos de real')
+
+export const GameSummary = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  kind: GameKind,
+  /** Menor preço efetivo entre as ofertas disponíveis; nulo se não há oferta disponível. */
+  bestPriceCents: cents.nullable(),
+  availableOffers: z.number().int().nonnegative(),
+})
+
+export const Page = z.object({
+  limit: z.number().int(),
+  offset: z.number().int(),
+  total: z.number().int().nonnegative(),
+})
+
+export const GameList = z.object({ items: z.array(GameSummary), page: Page })
+
+export const Offer = z.object({
+  storeId: z.string(),
+  url: z.string(),
+  available: z.boolean(),
+  priceFromCents: cents,
+  priceToCents: cents,
+  pixPriceCents: cents.nullable(),
+  /** min(preço "por", Pix): é por ele que as ofertas são ordenadas. */
+  effectivePriceCents: cents,
+  lowestEffectivePriceCents: cents.nullable().describe('Menor preço efetivo já observado'),
+  observedAt: z.string().describe('ISO 8601'),
+})
+
+export const GameDetail = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  kind: GameKind,
+  gtins: z.array(z.string()),
+  offers: z.array(Offer),
+})
+
+export const PricePoint = z.object({
+  at: z.string().describe('ISO 8601'),
+  available: z.boolean(),
+  priceToCents: cents,
+  pixPriceCents: cents.nullable(),
+  effectivePriceCents: cents,
+})
+
+export const PriceHistory = z.object({
+  slug: z.string(),
+  days: z.number().int(),
+  series: z.array(z.object({ storeId: z.string(), url: z.string(), points: z.array(PricePoint) })),
+})
+
+export const Store = z.object({
+  id: z.string(),
+  name: z.string(),
+  offers: z.number().int().nonnegative(),
+  availableOffers: z.number().int().nonnegative(),
+  matchedOffers: z.number().int().nonnegative(),
+})
+
+export const ReviewItem = z.object({
+  storeId: z.string(),
+  url: z.string(),
+  title: z.string(),
+  kind: z.enum(['needs_review', 'unmatched']),
+  reason: z.string(),
+  candidates: z.array(z.object({ productId: z.string(), score: z.number().nullable() })),
+})
+
+export const ReviewDecision = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('approve'), storeId: z.string().min(1), url: z.url(), productId: z.string().min(1), decidedBy: z.string().min(1).max(100) }),
+  z.object({ action: z.literal('reject'), storeId: z.string().min(1), url: z.url(), decidedBy: z.string().min(1).max(100) }),
+])
