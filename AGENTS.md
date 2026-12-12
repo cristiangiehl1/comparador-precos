@@ -171,7 +171,7 @@ Eventos reais do pricing: `PriceChanged`, `NewLowestPrice`, `AvailabilityChanged
 
 - Processo/entrypoint do worker e `pg-boss`/cron para disparar `syncDiscovery` e `RunCrawlCycle`.
 - `robots.txt` vivo (hoje espelho estático), `Crawl-delay`, `Retry-After`/429, ETag/`If-Modified-Since`, `AbortSignal`, observabilidade.
-- `catalog` (não existe: o índice de produtos do matching é em memória), fila de revisão persistente, invalidação de vínculos quando o catálogo muda, aplicação de decisão humana.
+- `catalog`: já existe (`Product`, repositórios, índice Postgres FTS, migração 005) e a fila de revisão/mapeamentos manuais são persistentes (migração 006). Faltam: seed/importação de jogos, aplicação da decisão humana na oferta (`override`), invalidação de vínculos quando o catálogo muda e API de revisão.
 - Adapters Amazon (Creators API) e Mercado Livre; outros adapters por plataforma.
 - API Fastify e front Next.js; read models ("melhores ofertas por jogo"); retenção/compactação de histórico; paginação.
 

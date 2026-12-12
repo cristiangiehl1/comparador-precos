@@ -99,8 +99,12 @@ sequenceDiagram
 
 ## Limitações conhecidas
 
-- O índice de produtos hoje é **em memória** e o catálogo ainda não existe. No worker em execução, nenhuma oferta é
-  vinculada ainda e todas vão para a fila de revisão (Fase 2 do [roadmap](../ROADMAP.md)).
-- A fila de revisão é **em memória**: reiniciar o processo perde os itens (serão reconstruídos no ciclo seguinte).
+- O catálogo (`packages/catalog`, tabelas `products` e `product_gtins`) e a fila de revisão (`review_items`) já são
+  persistentes, mas **ainda não há como cadastrar jogos** (seed/importação, Fase 2 do [roadmap](../ROADMAP.md)): com o
+  catálogo vazio, toda oferta vai para a fila de revisão.
+- A busca por título no Postgres usa full-text `simple` com OR entre tokens e `ts_rank` (sem peso de raridade, que o
+  índice em memória tinha); quem decide a aceitação continua sendo `titleSimilarity`.
+- Aprovar uma revisão grava o mapeamento manual e marca `APPROVED` na mesma transação; item decidido **não é reaberto**
+  por reprocessamento. *Pendente:* aplicar a decisão na oferta (`AssignProductToOffer` com `override`).
 - O guarda GTIN × título exige marcador de variante divergente ou zero palavras em comum: uma expansão sem a palavra
   "expansão" no título (ex.: "Catan Cidades e Cavaleiros") pode ser vinculada ao jogo base se o GTIN for o mesmo.

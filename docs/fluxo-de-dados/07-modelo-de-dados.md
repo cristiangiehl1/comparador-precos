@@ -12,6 +12,9 @@ erDiagram
     offers ||--o{ price_points : "histórico de mudanças"
     offers ||--o{ outbox : "eventos (por listing_key)"
     crawl_targets }o..o{ offers : "mesma loja + URL (sem FK)"
+    products ||--o{ product_gtins : "GTINs do jogo"
+    review_items }o..o| products : "decisão humana (por ID, sem FK)"
+    manual_mappings }o..o| products : "por ID, sem FK"
 
     offers {
         text listing_key PK "loja + URL canônica"
@@ -53,6 +56,36 @@ erDiagram
         timestamptz claimed_until "lease do relay"
         text claim_token
         int attempts "falhas de publicação do evento"
+    }
+
+    products {
+        text id PK
+        text slug UK
+        text name
+        text kind "BASE ou EXPANSION"
+        text name_search "texto normalizado para FTS"
+    }
+
+    product_gtins {
+        text gtin PK "14 dígitos"
+        text product_id PK,FK
+    }
+
+    manual_mappings {
+        text store_id PK
+        text url PK "canônica"
+        text product_id
+        text decided_by
+    }
+
+    review_items {
+        text store_id PK
+        text url PK "canônica"
+        text status "PENDING, APPROVED ou REJECTED"
+        jsonb result "motivo e candidatos"
+        text product_id
+        text decided_by
+        timestamptz decided_at
     }
 
     crawl_targets {
@@ -129,7 +162,7 @@ flowchart LR
 
 ## Migrações
 
-`001_pricing`, `002_crawl_targets` (base), `003_outbox_delivery` (lease, token, tentativas, índice por oferta) e `004_crawl_targets_lifecycle` (token, status, 404 seguidos). Migração aplicada **nunca** é editada: mudanças entram em uma nova.
+`001_pricing`, `002_crawl_targets` (base), `003_outbox_delivery` (lease, token, tentativas, índice por oferta) `004_crawl_targets_lifecycle` (token, status, 404 seguidos), `005_catalog` (jogos e GTINs, índice FTS) e `006_matching_review` (fila de revisão e mapeamentos manuais). Migração aplicada **nunca** é editada: mudanças entram em uma nova.
 
 ## Observações de implementação
 
