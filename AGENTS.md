@@ -85,6 +85,7 @@ O caminho completo de um preço, da loja até o banco, está documentado em **[`
 | [`06-agendamento-e-resiliencia.md`](docs/fluxo-de-dados/06-agendamento-e-resiliencia.md) | Worker, tiers, lease com dono, disjuntor, desligamento |
 | [`07-modelo-de-dados.md`](docs/fluxo-de-dados/07-modelo-de-dados.md) | Tabelas, restrições e relacionamentos |
 | [`08-seed-do-catalogo.md`](docs/fluxo-de-dados/08-seed-do-catalogo.md) | Seed inicial do catálogo a partir da Meca dos Jogos (`scripts/seed-catalog.ts`) |
+| [`09-afiliacao-e-cliques.md`](docs/fluxo-de-dados/09-afiliacao-e-cliques.md) | `/go/:offerId`, política de links, cliques pseudonimizados |
 
 **Regra:** mudou o fluxo de extração, matching, persistência, eventos ou agendamento? Atualize o diagrama e o texto correspondentes **na mesma mudança**. Leia esses documentos antes de alterar qualquer uma dessas áreas.
 
@@ -159,6 +160,7 @@ Pacotes (todos com testes; `pnpm test`, `pnpm typecheck`):
 - `packages/matching` (core): `Gtin` (checksum + faixas não globais), `MatchListing` (manual > GTIN único sem conflito de título; nome só sugere), `MatchResult` auditável.
 - `apps/api` (Fastify + zod + Swagger): busca/lista/detalhe de jogos, histórico, lojas e revisão administrativa. Documentação em [`docs/api/README.md`](docs/api/README.md).
 - `apps/api` (Fastify + zod + Swagger): busca/lista/detalhe de jogos, histórico, lojas e revisão administrativa. Documentação em [`docs/api/README.md`](docs/api/README.md).
+- `packages/affiliate`: `ResolveOfferRedirect` (destino só de oferta conhecida, política de hosts/parâmetros por loja), cliques com IP pseudonimizado; exposto pela API em `/go/:offerId`.
 - `apps/web` (Next.js 16, TanStack Query, shadcn/ui, Tailwind v4): busca, página do jogo (ofertas + gráfico) e lojas. Documentação em [`docs/web/README.md`](docs/web/README.md). `packages/api-contract` guarda os schemas zod compartilhados com a API.
 - `apps/worker`: `syncDiscovery` e `RunCrawlCycle` (composition root: ingestion -> pricing -> matching -> outbox; catálogo e fila de revisão persistentes).
 

@@ -28,6 +28,8 @@ flowchart LR
 | `GET /v1/games/:slug` | público | Jogo, GTINs e ofertas (disponíveis primeiro, do menor para o maior preço efetivo) |
 | `GET /v1/games/:slug/price-history?days=` | público | Séries de mudanças de preço por loja (1 a 1825 dias, padrão 365) |
 | `GET /v1/stores` | público | Lojas com contagem de ofertas, disponíveis e vinculadas |
+| `GET /go/:offerId` | público | Redireciona (302) para a loja com a política de afiliado; limite de taxa próprio |
+| `GET /v1/admin/clicks?days=` | `x-api-key` | Cliques pseudonimizados por loja e por jogo |
 | `GET /v1/admin/reviews?limit=` | `x-api-key` | Anúncios aguardando decisão humana |
 | `POST /v1/admin/reviews/decision` | `x-api-key` | Aprova (com o jogo) ou rejeita um anúncio |
 

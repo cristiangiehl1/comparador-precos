@@ -19,6 +19,7 @@ diagramas usam [Mermaid](https://mermaid.js.org) e renderizam direto no GitHub.
 | 6 | [Agendamento e resiliência](06-agendamento-e-resiliencia.md) | Quando cada alvo é coletado; lease, backoff, disjuntor, desligamento |
 | 7 | [Modelo de dados](07-modelo-de-dados.md) | Quais tabelas existem e como se relacionam? |
 | 8 | [Seed do catálogo](08-seed-do-catalogo.md) | De onde vêm os primeiros jogos do catálogo? |
+| 9 | [Afiliação e cliques](09-afiliacao-e-cliques.md) | Como o link da loja é gerado e o clique é medido? |
 
 ## Visão geral
 

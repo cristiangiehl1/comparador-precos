@@ -123,6 +123,8 @@ competitivo: primeiro o que sustenta a confiança nos dados (core), depois o que
 
 ## Fase 5 · Afiliação e cliques
 
+> **Status:** feita a estrutura (redirect seguro, política por loja, cliques pseudonimizados, aviso de afiliado; ver [`docs/fluxo-de-dados/09`](fluxo-de-dados/09-afiliacao-e-cliques.md)). Faltam parâmetros reais de afiliado (dependem de contrato/loja) e retenção dos cliques.
+
 **Objetivo:** monetizar com transparência e medir cliques.
 
 **Escopo**
