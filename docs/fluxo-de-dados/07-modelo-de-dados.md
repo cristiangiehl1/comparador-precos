@@ -86,6 +86,7 @@ erDiagram
         text product_id
         text decided_by
         timestamptz decided_at
+        timestamptz applied_at "decisão aplicada na oferta"
     }
 
     crawl_targets {
@@ -162,7 +163,7 @@ flowchart LR
 
 ## Migrações
 
-`001_pricing`, `002_crawl_targets` (base), `003_outbox_delivery` (lease, token, tentativas, índice por oferta) `004_crawl_targets_lifecycle` (token, status, 404 seguidos), `005_catalog` (jogos e GTINs, índice FTS) e `006_matching_review` (fila de revisão e mapeamentos manuais). Migração aplicada **nunca** é editada: mudanças entram em uma nova.
+`001_pricing`, `002_crawl_targets` (base), `003_outbox_delivery` (lease, token, tentativas, índice por oferta) `004_crawl_targets_lifecycle` (token, status, 404 seguidos), `005_catalog` (jogos e GTINs, índice FTS) `006_matching_review` (fila de revisão e mapeamentos manuais) e `007_review_applied` (controle de aplicação da decisão). Migração aplicada **nunca** é editada: mudanças entram em uma nova.
 
 ## Observações de implementação
 

@@ -105,6 +105,7 @@ sequenceDiagram
 - A busca por título no Postgres usa full-text `simple` com OR entre tokens e `ts_rank` (sem peso de raridade, que o
   índice em memória tinha); quem decide a aceitação continua sendo `titleSimilarity`.
 - Aprovar uma revisão grava o mapeamento manual e marca `APPROVED` na mesma transação; item decidido **não é reaberto**
-  por reprocessamento. *Pendente:* aplicar a decisão na oferta (`AssignProductToOffer` com `override`).
+  por reprocessamento. A cada ciclo, o worker aplica as aprovações ainda não aplicadas (`applyReviewDecisions`): vincula a
+  oferta com `override` e marca `applied_at`; se a oferta ainda não existe, tenta de novo no ciclo seguinte.
 - O guarda GTIN × título exige marcador de variante divergente ou zero palavras em comum: uma expansão sem a palavra
   "expansão" no título (ex.: "Catan Cidades e Cavaleiros") pode ser vinculada ao jogo base se o GTIN for o mesmo.
