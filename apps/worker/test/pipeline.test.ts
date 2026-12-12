@@ -46,7 +46,7 @@ async function build() {
     targets, adapters, clock, review, random: () => 0.5,
     record: new RecordObservedOffer(offers, clock), fail: new RecordFetchFailure(offers, clock), assign: new AssignProductToOffer(offers, clock),
     match: new MatchListing(new InMemoryManualMappings(), index),
-    publish: new PublishPendingEvents(offers, { publish: async (e) => void delivered.push(...e) }),
+    publish: new PublishPendingEvents(offers, { publish: async (e) => void delivered.push(...e) }, { clock: { now: () => new Date() } }),
   })
   return { db, offers, targets, cycle, review, delivered, store, requested, clock, setNow: (d: Date) => { now = d }, discoverer: new MecaDosJogosDiscoverer({ fetcher }) }
 }

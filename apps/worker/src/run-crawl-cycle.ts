@@ -1,6 +1,6 @@
 import type { Clock } from '@comparador/shared'
 import {
-  scheduleAfterFailure, scheduleAfterSuccess, StoreFetchError,
+  GONE_AFTER_NOT_FOUND, scheduleAfterFailure, scheduleAfterSuccess, StoreFetchError,
   type CrawlTarget, type CrawlTargetRepository, type ObservedOffer, type StoreAdapter,
 } from '@comparador/ingestion'
 import { type MatchListing } from '@comparador/matching'
@@ -8,10 +8,12 @@ import { ProductConflictError, type AssignProductToOffer, type PublishPendingEve
 import type { ReviewQueue } from './review-queue.ts'
 
 export interface Logger {
+  info(msg: string, meta?: Record<string, unknown>): void
   warn(msg: string, meta?: Record<string, unknown>): void
   error(msg: string, meta?: Record<string, unknown>): void
 }
 const consoleLogger: Logger = {
+  info: (m, meta) => console.info(m, meta ?? ''),
   warn: (m, meta) => console.warn(m, meta ?? ''),
   error: (m, meta) => console.error(m, meta ?? ''),
 }
@@ -29,6 +31,8 @@ export interface CrawlCycleDeps {
   /** [0,1): injetado para tornar o jitter determinístico em teste. */
   random?: () => number
   logger?: Logger
+  /** Orçamento de tempo do ciclo (precisa ser MENOR que o lease): o que sobrar é devolvido, não processado com lease vencido. */
+  maxCycleMs?: number
 }
 
 export interface CycleSummary {
@@ -44,9 +48,16 @@ export interface CycleSummary {
   /** Lojas cujo circuito abriu neste ciclo (falha em massa = provável bloqueio): nenhuma oferta foi degradada. */
   circuitOpen: string[]
   publishError: string | null
+  /** Alvos cujo lease foi perdido (outro worker reclamou): resultado descartado. */
+  leaseLost: number
+  /** Alvos devolvidos sem processar por estouro do orçamento de tempo. */
+  released: number
+  /** Alvos marcados GONE (404/410 repetidos). */
+  gone: number
 }
 
 const LEASE_MS = 10 * 60_000
+const DEFAULT_MAX_CYCLE_MS = 8 * 60_000
 const MAX_PUBLISH_ROUNDS = 100
 /** Falha em massa: com ao menos MIN_SAMPLES alvos da loja no ciclo e mais de MAX_FAILURE_RATE falhando, não degrada ofertas. */
 export const BREAKER_MIN_SAMPLES = 10
@@ -75,7 +86,7 @@ export function toRecordInput(o: ObservedOffer): RecordObservedOfferInput {
   }
 }
 
-interface StoreStats { total: number; failed: number; deferred: { target: CrawlTarget }[] }
+interface StoreStats { total: number; failed: number; deferred: { target: CrawlTarget; kind: 'GONE' | 'OTHER' }[] }
 
 /**
  * Um ciclo de coleta: reserva alvos vencidos (HOT antes de COLD), busca na loja, registra preço, tenta vincular o jogo,
@@ -84,7 +95,7 @@ interface StoreStats { total: number; failed: number; deferred: { target: CrawlT
  */
 export class RunCrawlCycle {
   private readonly log: Logger
-    private readonly deps: CrawlCycleDeps
+  private readonly deps: CrawlCycleDeps
   constructor(deps: CrawlCycleDeps) {
     this.deps = deps
     this.log = deps.logger ?? consoleLogger
@@ -92,12 +103,19 @@ export class RunCrawlCycle {
 
   async execute(limit = 50): Promise<CycleSummary> {
     const { targets, clock } = this.deps
-    const summary: CycleSummary = { claimed: 0, ok: 0, fetchFailed: 0, internalErrors: 0, matched: 0, needsReview: 0, eventsPublished: 0, circuitOpen: [], publishError: null }
+    const summary: CycleSummary = { claimed: 0, ok: 0, fetchFailed: 0, internalErrors: 0, matched: 0, needsReview: 0, eventsPublished: 0, circuitOpen: [], publishError: null, leaseLost: 0, released: 0, gone: 0 }
     const claimed = await targets.claimDue(limit, clock.now(), LEASE_MS)
     summary.claimed = claimed.length
     const stats = new Map<string, StoreStats>()
 
-    for (const target of claimed) {
+    const deadline = clock.now().getTime() + (this.deps.maxCycleMs ?? DEFAULT_MAX_CYCLE_MS)
+    for (const [i, target] of claimed.entries()) {
+      if (clock.now().getTime() > deadline) {
+        const rest = claimed.slice(i)
+        summary.released = rest.length
+        await this.safely(summary, 'release', () => targets.release(rest))
+        break
+      }
       try {
         await this.crawlOne(target, summary, stats)
       } catch (e) {
@@ -142,12 +160,13 @@ export class RunCrawlCycle {
       st.failed++
       const kind = classifyFailure(e)
       this.log.warn('crawl: falha ao coletar', { storeId: target.storeId, url: target.url, kind, error: String(e) })
-      if (kind === 'GONE') {
-        await this.safely(summary, 'fail(NOT_FOUND)', () => this.deps.fail.execute({ storeId: target.storeId, url: target.url, at: clock.now(), reason: 'NOT_FOUND' }))
-      } else if (kind === 'OTHER') {
-        st.deferred.push({ target }) // decide no fim do ciclo, olhando a taxa de falha da loja
-      } // BLOCKED: nunca degrada a oferta
-      await this.reschedule(target, 'failure', summary)
+      if (kind === 'BLOCKED') {
+        // bloqueio/limite: nunca degrada a oferta nem conta como 404
+        await this.reschedule(target, 'failure', summary, { consecutiveNotFound: 0 })
+      } else {
+        // 404/410 e demais falhas: a decisão (degradar, GONE ou nada) espera o fim do ciclo, olhando a taxa de falha da loja
+        st.deferred.push({ target, kind })
+      }
       return
     }
 
@@ -175,17 +194,45 @@ export class RunCrawlCycle {
   private async applyDeferredFailures(stats: Map<string, StoreStats>, summary: CycleSummary): Promise<void> {
     for (const [storeId, st] of stats) {
       if (st.deferred.length === 0) continue
-      if (st.total >= BREAKER_MIN_SAMPLES && st.failed / st.total > BREAKER_MAX_FAILURE_RATE) {
+      // falha em massa (inclui 404/410: loja que muda o esquema de URL ou bloqueia respondendo 404) não degrada nada
+      const open = st.total >= BREAKER_MIN_SAMPLES && st.failed / st.total > BREAKER_MAX_FAILURE_RATE
+      if (open) {
         summary.circuitOpen.push(storeId)
-        this.log.error('crawl: circuito aberto (falha em massa); ofertas NÃO degradadas', { storeId, failed: st.failed, total: st.total })
-        continue
+        this.log.error('crawl: circuito aberto (falha em massa); ofertas NÃO degradadas e nenhum alvo marcado como GONE', { storeId, failed: st.failed, total: st.total })
       }
-      for (const { target } of st.deferred) {
-        await this.safely(summary, 'fail(TRANSIENT)', () =>
-          this.deps.fail.execute({ storeId, url: target.url, at: this.deps.clock.now(), reason: 'TRANSIENT' }),
-        )
+      for (const { target, kind } of st.deferred) {
+        try {
+          await this.settleFailure(target, kind, open, summary)
+        } catch (e) {
+          summary.internalErrors++
+          this.log.error('crawl: erro ao tratar falha do alvo', { storeId, url: target.url, error: String(e) })
+        }
       }
     }
+  }
+
+  private async settleFailure(target: CrawlTarget, kind: 'GONE' | 'OTHER', open: boolean, summary: CycleSummary): Promise<void> {
+    const { clock, fail } = this.deps
+    if (open) {
+      await this.reschedule(target, 'failure', summary, { consecutiveNotFound: 0 }) // só recua; não conta como 404 confirmado
+      return
+    }
+    if (kind === 'OTHER') {
+      await this.safely(summary, 'fail(TRANSIENT)', () => fail.execute({ storeId: target.storeId, url: target.url, at: clock.now(), reason: 'TRANSIENT' }))
+      await this.reschedule(target, 'failure', summary, { consecutiveNotFound: 0 })
+      return
+    }
+    await this.safely(summary, 'fail(NOT_FOUND)', () => fail.execute({ storeId: target.storeId, url: target.url, at: clock.now(), reason: 'NOT_FOUND' }))
+    const notFound = target.consecutiveNotFound + 1
+    if (notFound >= GONE_AFTER_NOT_FOUND) {
+      // 404/410 SEGUIDOS: sai da fila (volta se o sitemap indicar mudança). Recusado se perdeu o lease ou o sitemap avançou na coleta.
+      const ok = await this.guard(summary, 'markGone', () => this.deps.targets.markGone({ ...target, consecutiveErrors: target.consecutiveErrors + 1, consecutiveNotFound: notFound }))
+      if (ok) {
+        summary.gone++
+        return
+      }
+    }
+    await this.reschedule(target, 'failure', summary, { consecutiveNotFound: notFound })
   }
 
   private async link(offer: ObservedOffer, summary: CycleSummary): Promise<void> {
@@ -207,11 +254,25 @@ export class RunCrawlCycle {
     }
   }
 
-  private async reschedule(target: CrawlTarget, outcome: 'success' | 'failure', summary: CycleSummary): Promise<void> {
+  private async reschedule(target: CrawlTarget, outcome: 'success' | 'failure', summary: CycleSummary, patch: Partial<CrawlTarget> = {}): Promise<void> {
     const random = this.deps.random ?? Math.random
     const now = this.deps.clock.now()
-    const next = outcome === 'success' ? scheduleAfterSuccess(target, now, random()) : scheduleAfterFailure(target, now, random())
-    await this.safely(summary, 'save(target)', () => this.deps.targets.save(next))
+    const next = outcome === 'success' ? scheduleAfterSuccess(target, now, random()) : { ...scheduleAfterFailure(target, now, random()), ...patch }
+    const saved = await this.guard(summary, 'save(target)', () => this.deps.targets.save(next))
+    if (saved === false) {
+      summary.leaseLost++
+      this.log.warn('crawl: lease perdido; resultado do alvo descartado', { storeId: target.storeId, url: target.url })
+    }
+  }
+
+  private async guard<T>(summary: CycleSummary, what: string, op: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await op()
+    } catch (e) {
+      summary.internalErrors++
+      this.log.error(`crawl: ${what} falhou`, { error: String(e) })
+      return undefined
+    }
   }
 
   private async safely(summary: CycleSummary, what: string, op: () => Promise<void>): Promise<void> {

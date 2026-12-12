@@ -7,7 +7,7 @@ import { AssignProductToOffer, InMemoryOfferRepository, ListingKey, Offer, Produ
 import { InMemoryReviewQueue, RunCrawlCycle, classifyFailure } from '../src/index.ts'
 
 const T0 = new Date(Date.UTC(2026, 11, 12, 12, 0))
-const silent = { warn: () => {}, error: () => {} }
+const silent = { info: () => {}, warn: () => {}, error: () => {} }
 const url = (i: number) => `https://loja.com/jogo-${i}-p${i}`
 
 function setup(status: number | 'ok', n: number, opts: { saveFails?: boolean } = {}) {
@@ -27,7 +27,7 @@ function setup(status: number | 'ok', n: number, opts: { saveFails?: boolean } =
     targets, adapters: new Map([['loja', adapter]]), clock, logger: silent, random: () => 0.5, review: new InMemoryReviewQueue(),
     record: new RecordObservedOffer(offers, clock), fail: new RecordFetchFailure(offers, clock), assign: new AssignProductToOffer(offers, clock),
     match: new MatchListing(new InMemoryManualMappings(), new InMemoryProductIndex([])),
-    publish: new PublishPendingEvents(offers, { publish: async () => {} }),
+    publish: new PublishPendingEvents(offers, { publish: async () => {} }, { clock: { now: () => new Date() } }),
   })
   return { offers, targets, cycle, advance: (ms: number) => { now = new Date(now.getTime() + ms) }, n }
 }
@@ -58,6 +58,41 @@ describe('resiliência do ciclo', () => {
       for (let i = 0; i < 12; i++) expect((await blocked.offers.findByKey(ListingKey.of('loja', url(i))))!.available).toBe(true)
     })
   }
+
+  it('404 em massa (loja mudou o esquema de URL) abre o disjuntor: nada é degradado nem vira GONE', async () => {
+    const s = setup(404, 12)
+    await seed(s)
+    for (let i = 0; i < 12; i++) await s.offers.add(Offer.firstObserved(ListingKey.of('loja', url(i)), { priceFrom: Money.ofCents(2000), priceTo: Money.ofCents(1000), pixPrice: null, available: true, observedAt: T0 }))
+    for (let c = 0; c < 5; c++) {
+      s.advance(25 * 3_600_000)
+      const r = await s.cycle.execute(100)
+      expect(r.circuitOpen).toEqual(['loja'])
+      expect(r.gone).toBe(0)
+    }
+    for (let i = 0; i < 12; i++) expect((await s.offers.findByKey(ListingKey.of('loja', url(i))))!.available).toBe(true)
+  })
+
+  it('GONE exige 3 404 SEGUIDOS: falhas transitórias no meio não contam como 404', async () => {
+    let mode: number = 503
+    const s = setup(503, 1)
+    // adapter dinâmico: troca o status entre ciclos
+    ;(s as any).cycle.deps.adapters.set('loja', { storeId: 'loja', fetchOffers: async () => { throw new StoreFetchError(`http ${mode}`, 'loja', mode) } })
+    await seed(s)
+    for (const m of [503, 503, 404]) {
+      mode = m
+      s.advance(25 * 3_600_000)
+      const r = await s.cycle.execute(10)
+      expect(r.gone).toBe(0) // 2 transitórias + 1 único 404 NÃO é GONE
+    }
+    mode = 404
+    let gone = 0
+    for (let i = 0; i < 2; i++) { // 404 (já houve 1), +2 = 3 seguidos
+      s.advance(25 * 3_600_000)
+      gone += (await s.cycle.execute(10)).gone
+      if (i === 0) expect(gone).toBe(0)
+    }
+    expect(gone).toBe(1)
+  })
 
   it('um save de alvo que falha não deixa o resto do lote preso nem impede a publicação', async () => {
     const t = setup('ok', 5, { saveFails: true })
