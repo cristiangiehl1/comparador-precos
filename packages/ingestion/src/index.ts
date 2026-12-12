@@ -16,7 +16,7 @@ export { nodeFetcher } from './infra/node-fetcher.ts'
 export { withThrottle } from './infra/throttled-fetcher.ts'
 export {
   scheduleAfterSuccess, scheduleAfterFailure, TIER_INTERVAL_MS, FAILURE_BASE_BACKOFF_MS, MAX_BACKOFF_MS,
-  type CrawlTarget, type CrawlTier,
+  GONE_AFTER_NOT_FOUND, type CrawlStatus, type CrawlTarget, type CrawlTier,
 } from './domain/crawl-target.ts'
 export type { CrawlTargetRepository, DiscoveredTarget } from './domain/crawl-target-repository.ts'
 export { InMemoryCrawlTargetRepository } from './infra/in-memory-crawl-target-repository.ts'
