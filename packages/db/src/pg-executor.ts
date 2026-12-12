@@ -50,9 +50,16 @@ export function pgExecutor(pool: pg.Pool): PgExecutor {
 }
 
 /** Cria o pool a partir de uma connection string (ex.: `DATABASE_URL`). */
-export function createPgExecutor(connectionString: string, opts: { max?: number } = {}): PgExecutor {
-  const pool = new pg.Pool({ connectionString, max: opts.max ?? 10 })
+export function createPgExecutor(connectionString: string, opts: { max?: number; onPoolError?: (e: Error) => void } = {}): PgExecutor {
+  // timeouts: um socket pendurado não pode travar o ciclo para sempre (o agendador não sobrepõe execuções)
+  const pool = new pg.Pool({
+    connectionString,
+    max: opts.max ?? 10,
+    connectionTimeoutMillis: 10_000,
+    statement_timeout: 60_000,
+    idle_in_transaction_session_timeout: 120_000,
+  })
   // erro em conexão ociosa não pode derrubar o processo; a próxima query reconecta
-  pool.on('error', () => {})
+  pool.on('error', (e) => opts.onPoolError?.(e))
   return pgExecutor(pool)
 }

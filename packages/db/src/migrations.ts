@@ -67,4 +67,23 @@ CREATE TABLE crawl_targets (
 CREATE INDEX crawl_targets_due_idx ON crawl_targets (next_run_at);
 `,
   },
+  {
+    id: '003_outbox_delivery',
+    sql: `
+ALTER TABLE outbox ADD COLUMN claimed_until timestamptz;
+ALTER TABLE outbox ADD COLUMN claim_token text;
+ALTER TABLE outbox ADD COLUMN attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0);
+CREATE INDEX outbox_listing_idx ON outbox (listing_key, seq) WHERE published_at IS NULL AND dead_at IS NULL;
+`,
+  },
+  {
+    id: '004_crawl_targets_lifecycle',
+    sql: `
+ALTER TABLE crawl_targets ADD COLUMN claim_token text;
+ALTER TABLE crawl_targets ADD COLUMN status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'GONE', 'PAUSED'));
+ALTER TABLE crawl_targets ADD COLUMN consecutive_not_found integer NOT NULL DEFAULT 0 CHECK (consecutive_not_found >= 0);
+DROP INDEX crawl_targets_due_idx;
+CREATE INDEX crawl_targets_due_idx ON crawl_targets (next_run_at) WHERE status = 'ACTIVE';
+`,
+  },
 ]
