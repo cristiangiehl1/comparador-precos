@@ -12,6 +12,21 @@ Fonte única de verdade para qualquer agente de IA. O `CLAUDE.md` importa este a
 - Postgres + Drizzle. Fila: pg-boss. Validação: zod. Testes: `node:test` nativo (Node 24, TypeScript por type stripping; sem Vitest/tsx). Regras do código TS: só sintaxe apagável (sem enum nem parameter properties), imports relativos com extensão `.ts`, `import type` para tipos (`erasableSyntaxOnly` + `verbatimModuleSyntax`). Asserções em `test-support/expect.ts` (camada fina sobre `node:assert`).
 - Next.js só renderiza e consome a API. **Nenhuma regra de negócio em `apps/web`.**
 
+### Tecnologias definidas para o front e a API
+
+**`apps/web` (Next.js)**
+- **TanStack** (TanStack Query para dados vindos da API; Table/Form onde fizerem sentido).
+- **zod** para validar formulários e respostas da API.
+- **shadcn/ui** como base dos componentes.
+- **GSAP** somente se houver animação (skills `gsap-*`); sem animação, não adicionar.
+- **three.js** somente se houver manipulação de objetos 3D; não adicionar sem essa necessidade.
+
+**`apps/api` (Fastify)**
+- **Swagger/OpenAPI** (`@fastify/swagger`) para documentar a API.
+- **zod** nos schemas de rota (validação e tipos), integrado ao Swagger.
+
+Antes de escrever código com qualquer uma delas, consultar a documentação atual via Context7.
+
 ## Subdomínios (Domain-Driven Design estratégico)
 
 Classificação por **valor competitivo**. Ela decide quanto investimos de modelagem,
