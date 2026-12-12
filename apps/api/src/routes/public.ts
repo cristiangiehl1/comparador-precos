@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from '@fastify/type-provider-zod'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
 import type { ReadModel } from '../read/queries.ts'
-import { ErrorSchema, GameDetail, GameList, PriceHistory, Store } from '../schemas.ts'
+import { ErrorSchema, GameDetail, GameList, PriceHistory, Store } from '@comparador/api-contract'
 import type { Clock } from '@comparador/shared'
 
 const CACHE = 'public, max-age=60'

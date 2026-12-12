@@ -1,3 +1,4 @@
+/** Contrato da API: schemas zod compartilhados pela API (validação/OpenAPI) e pelo front (validação das respostas). */
 import { z } from 'zod'
 
 /** Erro padronizado de toda a API. */
@@ -88,3 +89,10 @@ export const ReviewDecision = z.discriminatedUnion('action', [
   z.object({ action: z.literal('approve'), storeId: z.string().min(1), url: z.url(), productId: z.string().min(1), decidedBy: z.string().min(1).max(100) }),
   z.object({ action: z.literal('reject'), storeId: z.string().min(1), url: z.url(), decidedBy: z.string().min(1).max(100) }),
 ])
+
+export type GameListResponse = z.infer<typeof GameList>
+export type GameSummaryResponse = z.infer<typeof GameSummary>
+export type GameDetailResponse = z.infer<typeof GameDetail>
+export type OfferResponse = z.infer<typeof Offer>
+export type PriceHistoryResponse = z.infer<typeof PriceHistory>
+export type StoreResponse = z.infer<typeof Store>

@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ZodTypeProvider } from '@fastify/type-provider-zod'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
-import { ErrorSchema, ReviewDecision, ReviewItem } from '../schemas.ts'
+import { ErrorSchema, ReviewDecision, ReviewItem } from '@comparador/api-contract'
 
 const digest = (s: string): Buffer => createHash('sha256').update(s).digest()
 
