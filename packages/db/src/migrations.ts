@@ -141,4 +141,21 @@ ALTER TABLE review_items ADD COLUMN applied_at timestamptz;
 CREATE INDEX review_items_unapplied_idx ON review_items (decided_at) WHERE status = 'APPROVED' AND applied_at IS NULL;
 `,
   },
+  {
+    id: '008_affiliate',
+    sql: `
+ALTER TABLE offers ADD COLUMN public_id text GENERATED ALWAYS AS (substr(md5(listing_key), 1, 24)) STORED;
+CREATE UNIQUE INDEX offers_public_id_idx ON offers (public_id);
+CREATE TABLE affiliate_clicks (
+  id         bigserial   PRIMARY KEY,
+  store_id   text        NOT NULL,
+  url        text        NOT NULL,
+  product_id text,
+  clicked_at timestamptz NOT NULL,
+  ip_hash    text        NOT NULL,
+  user_agent text
+);
+CREATE INDEX affiliate_clicks_at_idx ON affiliate_clicks (clicked_at);
+`,
+  },
 ]
