@@ -1,8 +1,19 @@
 {
-  "name": "@comparador/worker", "version": "0.0.0", "private": true, "type": "module", "main": "src/index.ts",
+  "name": "@comparador/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
   "dependencies": {
-    "@comparador/shared": "workspace:*", "@comparador/ingestion": "workspace:*",
-    "@comparador/pricing": "workspace:*", "@comparador/matching": "workspace:*"
+    "@comparador/ingestion": "workspace:*",
+    "@comparador/matching": "workspace:*",
+    "@comparador/pricing": "workspace:*",
+    "@comparador/shared": "workspace:*",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7",
+    "@comparador/db": "workspace:*"
   },
-  "devDependencies": { "@comparador/db": "workspace:*" }
+  "scripts": {
+    "start": "node src/main.ts"
+  }
 }
