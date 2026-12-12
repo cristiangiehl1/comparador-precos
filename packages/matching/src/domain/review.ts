@@ -21,6 +21,8 @@ export interface ReviewRecord {
   productId: string | null
   decidedBy: string | null
   decidedAt: Date | null
+  /** Quando a decisão foi aplicada na oferta (só aprovadas). */
+  appliedAt: Date | null
 }
 
 export class ReviewNotPendingError extends Error {
@@ -42,4 +44,8 @@ export interface ReviewRepository {
   /** Lança `ReviewNotPendingError` se não houver revisão pendente para o anúncio. */
   approve(storeId: string, url: string, productId: string, decidedBy: string, at: Date): Promise<void>
   reject(storeId: string, url: string, decidedBy: string, at: Date): Promise<void>
+  /** Aprovadas cuja decisão ainda não foi aplicada na oferta (as mais antigas primeiro). */
+  approvedNotApplied(limit: number): Promise<ReviewRecord[]>
+  /** Idempotente: marca a decisão como aplicada. */
+  markApplied(storeId: string, url: string, at: Date): Promise<void>
 }

@@ -18,7 +18,7 @@ export class InMemoryReviewRepository implements ReviewRepository {
     const [k, url] = this.key(item.listing.storeId, item.listing.url)
     const existing = this.items.get(k)
     if (existing && existing.status !== 'PENDING') return // decisão humana não é reaberta
-    this.items.set(k, { storeId: item.listing.storeId, url, title: item.listing.title, status: 'PENDING', result: item.result, productId: null, decidedBy: null, decidedAt: null })
+    this.items.set(k, { storeId: item.listing.storeId, url, title: item.listing.title, status: 'PENDING', result: item.result, productId: null, decidedBy: null, decidedAt: null, appliedAt: null })
   }
 
   async pending(limit: number): Promise<ReviewRecord[]> {
@@ -35,6 +35,16 @@ export class InMemoryReviewRepository implements ReviewRepository {
     if (!r || r.status !== 'PENDING') throw new ReviewNotPendingError(storeId, u, r?.status ?? null)
     await this.mappings.set(storeId, u, productId)
     this.items.set(k, { ...r, status: 'APPROVED', productId, decidedBy, decidedAt: at })
+  }
+
+  async approvedNotApplied(limit: number): Promise<ReviewRecord[]> {
+    return [...this.items.values()].filter((r) => r.status === 'APPROVED' && r.appliedAt === null).sort((a, b) => a.decidedAt!.getTime() - b.decidedAt!.getTime()).slice(0, limit)
+  }
+
+  async markApplied(storeId: string, url: string, at: Date): Promise<void> {
+    const [k] = this.key(storeId, url)
+    const r = this.items.get(k)
+    if (r && r.status === 'APPROVED' && r.appliedAt === null) this.items.set(k, { ...r, appliedAt: at })
   }
 
   async reject(storeId: string, url: string, decidedBy: string, at: Date): Promise<void> {

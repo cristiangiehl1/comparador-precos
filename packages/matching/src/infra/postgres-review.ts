@@ -9,12 +9,12 @@ function key(storeId: string, url: string): [string, string] {
   return [storeId.trim(), canonicalListingUrl(url)]
 }
 
-interface Row { store_id: string; url: string; title: string; status: ReviewStatus; result: ReviewRecord['result'] | string; product_id: string | null; decided_by: string | null; decided_at: Date | string | null }
-const COLS = 'store_id, url, title, status, result, product_id, decided_by, decided_at'
+interface Row { store_id: string; url: string; title: string; status: ReviewStatus; result: ReviewRecord['result'] | string; product_id: string | null; decided_by: string | null; decided_at: Date | string | null; applied_at: Date | string | null }
+const COLS = 'store_id, url, title, status, result, product_id, decided_by, decided_at, applied_at'
 const toRecord = (r: Row): ReviewRecord => ({
   storeId: r.store_id, url: r.url, title: r.title, status: r.status,
   result: typeof r.result === 'string' ? (JSON.parse(r.result) as ReviewRecord['result']) : r.result,
-  productId: r.product_id, decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at) : null,
+  productId: r.product_id, decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at) : null, appliedAt: r.applied_at ? new Date(r.applied_at) : null,
 })
 
 /** Mapeamentos manuais (decisão humana) em Postgres. */
@@ -81,6 +81,16 @@ export class PostgresReviewRepository implements ReviewRepository {
         [s, u, productId, decidedBy],
       )
     })
+  }
+
+  async approvedNotApplied(limit: number): Promise<ReviewRecord[]> {
+    const { rows } = await this.db.query<Row>(`SELECT ${COLS} FROM review_items WHERE status = 'APPROVED' AND applied_at IS NULL ORDER BY decided_at, store_id, url LIMIT $1`, [limit])
+    return rows.map(toRecord)
+  }
+
+  async markApplied(storeId: string, url: string, at: Date): Promise<void> {
+    const [s, u] = key(storeId, url)
+    await this.db.query("UPDATE review_items SET applied_at = $3 WHERE store_id = $1 AND url = $2 AND status = 'APPROVED' AND applied_at IS NULL", [s, u, at.toISOString()])
   }
 
   async reject(storeId: string, url: string, decidedBy: string, at: Date): Promise<void> {
