@@ -1,0 +1,15 @@
+{
+  "name": "@comparador/ingestion",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@comparador/shared": "workspace:*",
+    "cheerio": "^1.2.0",
+    "htmlparser2": "^12.0.0"
+  },
+  "devDependencies": {
+    "@comparador/db": "workspace:*"
+  }
+}
