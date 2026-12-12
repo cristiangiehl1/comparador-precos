@@ -103,6 +103,9 @@ flowchart LR
 4. **Matching:** liga a oferta ao jogo por mapeamento manual ou GTIN único sem conflito de título; o nome só sugere.
 5. **Resiliência:** falha em massa de uma loja (provável bloqueio) abre um disjuntor e **não** derruba as ofertas dela.
 
+> **Quer o passo a passo detalhado?** Veja a documentação do fluxo de extração e persistência, com diagramas de
+> sequência, estados e entidade-relacionamento: [`docs/fluxo-de-dados/`](docs/fluxo-de-dados/README.md).
+
 ## Arquitetura
 
 Monorepo [pnpm](https://pnpm.io) com bounded contexts em DDD. Dependências por camada:
@@ -198,7 +201,10 @@ A classificação completa e o mapa de contextos estão em [`AGENTS.md`](AGENTS.
 │   └── ingestion/         # SUPPORTING: adapters, descoberta, agendamento
 ├── test-support/          # asserções sobre node:assert e setup global (container Postgres)
 ├── scripts/               # smoke tests contra a loja real
-├── docs/                  # roadmap e recursos do README
+├── docs/
+│   ├── fluxo-de-dados/    # fluxo de extração e persistência (Mermaid)
+│   ├── ROADMAP.md         # planejamento das próximas fases
+│   └── assets/            # capa e separador do README
 ├── AGENTS.md              # fonte única de verdade para agentes de IA
 └── docker-compose.yml     # Postgres de desenvolvimento
 ```
@@ -305,6 +311,7 @@ Escopo, critérios de aceite e riscos de cada etapa em [`docs/ROADMAP.md`](docs/
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Subdomínios, mapa de contextos, regras de código, glossário, pendências |
 | [`CLAUDE.md`](CLAUDE.md) | Instruções para o Claude Code (importa o `AGENTS.md`) |
+| [`docs/fluxo-de-dados/`](docs/fluxo-de-dados/README.md) | Fluxo de extração e persistência em Mermaid: descoberta, coleta, preços, matching, outbox, agendamento e modelo de dados |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Planejamento das próximas etapas |
 
 <div align="center">

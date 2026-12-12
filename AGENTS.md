@@ -12,6 +12,15 @@ Fonte única de verdade para qualquer agente de IA. O `CLAUDE.md` importa este a
 - Postgres + Drizzle. Fila: pg-boss. Validação: zod. Testes: `node:test` nativo (Node 24, TypeScript por type stripping; sem Vitest/tsx). Regras do código TS: só sintaxe apagável (sem enum nem parameter properties), imports relativos com extensão `.ts`, `import type` para tipos (`erasableSyntaxOnly` + `verbatimModuleSyntax`). Asserções em `test-support/expect.ts` (camada fina sobre `node:assert`).
 - Next.js só renderiza e consome a API. **Nenhuma regra de negócio em `apps/web`.**
 
+### Infraestrutura em contêiner (regra)
+
+Todo serviço de infraestrutura que o projeto passar a usar **roda em Docker**, sem exigir instalação local:
+
+- **Desenvolvimento:** serviço no `docker-compose.yml`, com porta publicada só em `127.0.0.1` e `healthcheck`.
+- **Testes:** contêiner descartável via Testcontainers (porta aleatória), subido no `test-support/global-setup.ts`, como já é feito com o Postgres.
+- Se a fila/mensageria for **Redis + BullMQ** ou **RabbitMQ**, o Redis/RabbitMQ entra no compose e nos testes, e a escolha é registrada aqui. Hoje **não há broker**: a fila de coleta é a tabela `crawl_targets` (lease) e a entrega de eventos usa o outbox em Postgres; o broker só entra quando houver consumidor externo dos eventos (`EventPublisher`).
+- Em Windows, use `127.0.0.1` (não `localhost`) ao conectar nos contêineres.
+
 ### Tecnologias definidas para o front e a API
 
 **`apps/web` (Next.js)**
@@ -61,6 +70,22 @@ teste e cuidado em cada área.
 
 > Regra de bolso: se um subdomínio `Generic` começar a ter regra própria nossa,
 > reclassifique-o e documente o motivo aqui.
+
+## Documentação do fluxo de dados
+
+O caminho completo de um preço, da loja até o banco, está documentado em **[`docs/fluxo-de-dados/`](docs/fluxo-de-dados/README.md)** (diagramas Mermaid):
+
+| Documento | Assunto |
+|---|---|
+| [`01-descoberta-de-urls.md`](docs/fluxo-de-dados/01-descoberta-de-urls.md) | Sitemap, validação de URL, robots, sincronização dos alvos |
+| [`02-coleta-e-extracao.md`](docs/fluxo-de-dados/02-coleta-e-extracao.md) | Ciclo de coleta, classificação de falhas, camada de rede, adapter e parser |
+| [`03-precos-e-persistencia.md`](docs/fluxo-de-dados/03-precos-e-persistencia.md) | Regras do agregado `Offer`, gravação transacional, eventos |
+| [`04-matching.md`](docs/fluxo-de-dados/04-matching.md) | Árvore de decisão oferta ↔ jogo, GTIN, similaridade |
+| [`05-outbox-e-eventos.md`](docs/fluxo-de-dados/05-outbox-e-eventos.md) | Outbox transacional, relay, ordem por oferta, quarentena |
+| [`06-agendamento-e-resiliencia.md`](docs/fluxo-de-dados/06-agendamento-e-resiliencia.md) | Worker, tiers, lease com dono, disjuntor, desligamento |
+| [`07-modelo-de-dados.md`](docs/fluxo-de-dados/07-modelo-de-dados.md) | Tabelas, restrições e relacionamentos |
+
+**Regra:** mudou o fluxo de extração, matching, persistência, eventos ou agendamento? Atualize o diagrama e o texto correspondentes **na mesma mudança**. Leia esses documentos antes de alterar qualquer uma dessas áreas.
 
 ## Mapa de contextos (relações entre bounded contexts)
 
@@ -151,6 +176,10 @@ Eventos reais do pricing: `PriceChanged`, `NewLowestPrice`, `AvailabilityChanged
 - API Fastify e front Next.js; read models ("melhores ofertas por jogo"); retenção/compactação de histórico; paginação.
 
 ### Pendências apontadas pelas revisões críticas e ainda NÃO corrigidas
+
+**Fase 1 (revisão crítica), ainda abertas:** throttle é por processo (N workers = N× a taxa; rodar 1 worker por loja ou compartilhar o limite); `claimPendingEvents` e o outbox sem retenção (custo cresce com o backlog); shutdown sem `AbortSignal` (espera o ciclo) e `LEASE_MS` fixo; discovery com falha no boot só repete no intervalo; `claimDue` por tier pode privar COLD (falta aging); URLs do sitemap não canonicalizadas; reativação manual de GONE inexistente; relay só registra eventos em log (sem broker, o payload completo vai para o log).
+
+*(As pendências abaixo são anteriores à Fase 1; várias já foram resolvidas — lease com dono, batch `unnest`, `status`, relay com lease, entrypoint do worker — e serão limpas na próxima revisão do roadmap.)*
 
 - **Concorrência real entre sessões ainda sem teste dedicado:** `createTestDb().connect()` já abre conexões extras, mas faltam os cenários (`claimDue` com 2 workers, deadlock `upsertDiscovered`×`claimDue`, ordem de commit do outbox).
 - **Lease de alvo sem dono:** `save` não confere um token; worker lento pode sobrescrever o lease de outro. Precisa de `claim_token` e lease por alvo/heartbeat.

@@ -49,7 +49,7 @@ competitivo: primeiro o que sustenta a confiança nos dados (core), depois o que
 
 1. **Entrypoint do worker** (`apps/worker`): configuração por variáveis de ambiente validadas com zod, logger `pino`,
    desligamento gracioso, composição do `nodeFetcher` com `withThrottle`.
-2. **Agendador:** `pg-boss` (ou cron) para disparar `syncDiscovery` e `RunCrawlCycle`.
+2. **Agendador:** laço próprio sem sobreposição (`Scheduler`) dispara `syncDiscovery` e `RunCrawlCycle`; a fila de coleta é a tabela `crawl_targets` com lease. Broker (Redis + BullMQ ou RabbitMQ) só quando houver consumidor externo dos eventos; nesse caso ele roda em contêiner (compose + Testcontainers).
 3. **Lease com dono:** coluna `claim_token`; `save` só vale para quem reservou; lease por alvo ou _heartbeat_.
 4. **Relay do outbox:** reserva do lote com `FOR UPDATE SKIP LOCKED`, métrica de eventos em quarentena, política de retenção.
 5. **Gravação em lote:** `upsertDiscovered` e pontos/eventos com `unnest` (hoje N+1).
