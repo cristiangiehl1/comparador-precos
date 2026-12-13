@@ -29,4 +29,14 @@ describe('seedCatalogFromOffers', () => {
     const s = await seedCatalogFromOffers(repo, [offer('Catan', '7908704602335'), offer('Catan', '3558380104711')])
     expect(s.created).toBe(2)
   })
+  it('título longo ou não latino não é descartado e os descartes são reportados', async () => {
+    const repo = new InMemoryProductRepository()
+    const longo = 'Catan - Jogo de Tabuleiro Base Edição Especial Comemorativa de Aniversário Galápagos Jogos'
+    const skipped: string[] = []
+    const s = await seedCatalogFromOffers(repo, [offer(longo, '7908704602335'), offer('カタン', '3558380104711')], (t) => skipped.push(t))
+    expect(s).toMatchObject({ created: 2, skippedInvalid: 0 })
+    expect((await repo.findByGtin('07908704602335'))[0]!.id.length).toBeLessThanOrEqual(64)
+    expect((await repo.findByGtin('03558380104711'))[0]!.id).toBe('jogo-104711')
+    expect(skipped).toEqual([])
+  })
 })

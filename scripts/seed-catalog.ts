@@ -31,7 +31,7 @@ try {
   let fetchErrors = 0
   for (const [i, t] of targets.entries()) {
     try {
-      const s = await seedCatalogFromOffers(products, await adapter.fetchOffers({ url: t.url }))
+      const s = await seedCatalogFromOffers(products, await adapter.fetchOffers({ url: t.url }), (title, reason) => console.warn(`ignorado "${title}": ${reason}`))
       for (const k of Object.keys(total) as (keyof SeedSummary)[]) total[k] += s[k]
     } catch (e) {
       fetchErrors++

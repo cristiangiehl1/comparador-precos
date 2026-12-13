@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   scheduler.every(
     { name: 'crawl', intervalMs: config.CRAWL_INTERVAL_SECONDS * 1000, task: async () => {
         const decisions = await applyReviewDecisions({ reviews, assign, clock: systemClock, logger: log })
-        if (decisions.applied + decisions.failed > 0) log.info('decisões de revisão aplicadas', { ...decisions })
+        if (decisions.applied + decisions.failed + decisions.offerMissing > 0) log.info('decisões de revisão aplicadas', { ...decisions })
         log.info('ciclo concluído', { ...(await cycle.execute(config.CRAWL_BATCH_SIZE)) })
       } },
     { immediately: true },

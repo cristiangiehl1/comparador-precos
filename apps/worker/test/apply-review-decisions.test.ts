@@ -61,6 +61,20 @@ for (const [nome, make] of makers) {
       expect(r).toEqual({ applied: 1, offerMissing: 0, failed: 1 })
       expect(await reviews.approvedNotApplied(10)).toHaveLength(1)
     })
+    it('itens sem oferta não bloqueiam os mais novos (sem starvation)', async () => {
+      const reviews = await make()
+      const offers = new InMemoryOfferRepository()
+      for (let n = 0; n < 5; n++) {
+        const u = `https://loja.com/j${n}-p${n}`
+        await reviews.enqueue({ ...item, listing: { ...item.listing, url: u } })
+        await reviews.approve('loja', u, 'catan', 'ana', new Date(T0.getTime() + n * 1000))
+      }
+      await offers.add(Offer.firstObserved(ListingKey.of('loja', 'https://loja.com/j4-p4'), obs)) // só a MAIS NOVA tem oferta
+      const deps = { reviews, assign: new AssignProductToOffer(offers, clock), clock, logger: silent }
+      expect(await applyReviewDecisions(deps, 2)).toEqual({ applied: 0, offerMissing: 2, failed: 0 }) // lote de 2: p0 e p1 falham e vão para o fim
+      expect(await applyReviewDecisions(deps, 2)).toEqual({ applied: 0, offerMissing: 2, failed: 0 }) // p2 e p3
+      expect(await applyReviewDecisions(deps, 2)).toMatchObject({ applied: 1 }) // p4 chega a ser tentada
+    })
     it('rejeitadas e pendentes não são aplicadas', async () => {
       const reviews = await make()
       await reviews.enqueue(item)

@@ -4,7 +4,7 @@ import type { Clock } from '@comparador/shared'
 import type { Logger } from './run-crawl-cycle.ts'
 
 export interface ApplyReviewDeps {
-  reviews: Pick<ReviewRepository, 'approvedNotApplied' | 'markApplied'>
+  reviews: Pick<ReviewRepository, 'approvedNotApplied' | 'markApplied' | 'markAttempt'>
   /** Vincula o jogo à oferta (decisão humana: `override`). */
   assign: { execute(input: { storeId: string; url: string; productId: string; at: Date; override?: boolean }): Promise<void> }
   clock: Clock
@@ -27,6 +27,7 @@ export async function applyReviewDecisions(deps: ApplyReviewDeps, limit = 100): 
       await deps.reviews.markApplied(r.storeId, r.url, deps.clock.now())
       summary.applied++
     } catch (e) {
+      await deps.reviews.markAttempt(r.storeId, r.url, deps.clock.now()).catch(() => {}) // vai para o fim da fila: não bloqueia as demais
       if (e instanceof OfferNotFoundError) {
         summary.offerMissing++
       } else {

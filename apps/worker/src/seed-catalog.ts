@@ -16,7 +16,7 @@ const clean = (title: string): string => title.replace(/\s+/g, ' ').trim()
  * identidade confiável, e título sozinho geraria duplicatas. Idempotente: rodar de novo não cria nada repetido.
  * O id leva o GTIN (estável e único) e o nome vem da loja; a origem do dado é a loja de que veio (documentada em docs/).
  */
-export async function seedCatalogFromOffers(products: ProductRepository, offers: Iterable<ObservedOffer>): Promise<SeedSummary> {
+export async function seedCatalogFromOffers(products: ProductRepository, offers: Iterable<ObservedOffer>, onSkip: (title: string, reason: string) => void = () => {}): Promise<SeedSummary> {
   const s: SeedSummary = { created: 0, skippedNoGtin: 0, skippedExisting: 0, skippedNotAGame: 0, skippedInvalid: 0 }
   for (const o of offers) {
     const gtin = Gtin.parse(o.gtin)
@@ -26,14 +26,15 @@ export async function seedCatalogFromOffers(products: ProductRepository, offers:
     if ([...markers].some((m) => NOT_A_GAME.has(m))) { s.skippedNotAGame++; continue }
     if ((await products.findByGtin(gtin.value)).length > 0) { s.skippedExisting++; continue }
     const kind = [...markers].some((m) => EXPANSION.has(m)) ? 'EXPANSION' : 'BASE'
-    const base = slugify(title).slice(0, 80).replace(/-+$/, '')
+    // id/slug: no máximo 64 caracteres (-GTIN6 incluso); título sem caracteres latinos vira "jogo"
+    const base = slugify(title).slice(0, 57).replace(/-+$/, '') || 'jogo'
     try {
       const p: Product = ProductClass.create({ id: `${base}-${gtin.value.slice(-6)}`, slug: `${base}-${gtin.value.slice(-6)}`, name: title, kind, gtins: [gtin.value] })
       await products.add(p)
       s.created++
     } catch (e) {
       if (e instanceof ProductAlreadyExistsError) s.skippedExisting++
-      else if (e instanceof RangeError) s.skippedInvalid++
+      else if (e instanceof RangeError) { s.skippedInvalid++; onSkip(title, e.message) }
       else throw e
     }
   }
