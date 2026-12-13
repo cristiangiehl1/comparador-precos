@@ -4,6 +4,7 @@ import { ReviewNotPendingError, type ReviewEnqueue, type ReviewRecord, type Revi
 
 export class InMemoryReviewRepository implements ReviewRepository {
   private readonly items = new Map<string, ReviewRecord>()
+  private readonly attempts = new Map<string, number>()
   private readonly mappings: ManualMappings
   constructor(mappings: ManualMappings) {
     this.mappings = mappings
@@ -38,7 +39,11 @@ export class InMemoryReviewRepository implements ReviewRepository {
   }
 
   async approvedNotApplied(limit: number): Promise<ReviewRecord[]> {
-    return [...this.items.values()].filter((r) => r.status === 'APPROVED' && r.appliedAt === null).sort((a, b) => a.decidedAt!.getTime() - b.decidedAt!.getTime()).slice(0, limit)
+    return [...this.items.values()].filter((r) => r.status === 'APPROVED' && r.appliedAt === null).sort((a, b) => (this.attempts.get(this.key(a.storeId, a.url)[0]) ?? -Infinity) - (this.attempts.get(this.key(b.storeId, b.url)[0]) ?? -Infinity) || a.decidedAt!.getTime() - b.decidedAt!.getTime()).slice(0, limit)
+  }
+
+  async markAttempt(storeId: string, url: string, at: Date): Promise<void> {
+    this.attempts.set(this.key(storeId, url)[0], at.getTime())
   }
 
   async markApplied(storeId: string, url: string, at: Date): Promise<void> {

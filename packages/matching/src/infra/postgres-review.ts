@@ -84,8 +84,13 @@ export class PostgresReviewRepository implements ReviewRepository {
   }
 
   async approvedNotApplied(limit: number): Promise<ReviewRecord[]> {
-    const { rows } = await this.db.query<Row>(`SELECT ${COLS} FROM review_items WHERE status = 'APPROVED' AND applied_at IS NULL ORDER BY decided_at, store_id, url LIMIT $1`, [limit])
+    const { rows } = await this.db.query<Row>(`SELECT ${COLS} FROM review_items WHERE status = 'APPROVED' AND applied_at IS NULL ORDER BY last_attempt_at ASC NULLS FIRST, decided_at, store_id, url LIMIT $1`, [limit])
     return rows.map(toRecord)
+  }
+
+  async markAttempt(storeId: string, url: string, at: Date): Promise<void> {
+    const [s, u] = key(storeId, url)
+    await this.db.query("UPDATE review_items SET last_attempt_at = $3 WHERE store_id = $1 AND url = $2 AND status = 'APPROVED' AND applied_at IS NULL", [s, u, at.toISOString()])
   }
 
   async markApplied(storeId: string, url: string, at: Date): Promise<void> {

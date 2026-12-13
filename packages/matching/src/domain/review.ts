@@ -44,8 +44,10 @@ export interface ReviewRepository {
   /** Lança `ReviewNotPendingError` se não houver revisão pendente para o anúncio. */
   approve(storeId: string, url: string, productId: string, decidedBy: string, at: Date): Promise<void>
   reject(storeId: string, url: string, decidedBy: string, at: Date): Promise<void>
-  /** Aprovadas cuja decisão ainda não foi aplicada na oferta (as mais antigas primeiro). */
+  /** Aprovadas cuja decisão ainda não foi aplicada: as NUNCA tentadas ou tentadas há mais tempo primeiro (sem starvation). */
   approvedNotApplied(limit: number): Promise<ReviewRecord[]>
+  /** Registra uma tentativa sem sucesso (ex.: oferta ainda inexistente): o item vai para o fim da fila. */
+  markAttempt(storeId: string, url: string, at: Date): Promise<void>
   /** Idempotente: marca a decisão como aplicada. */
   markApplied(storeId: string, url: string, at: Date): Promise<void>
 }
