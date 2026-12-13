@@ -35,6 +35,9 @@ flowchart LR
 | Cabeçalhos | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY` |
 | Links para lojas | `target="_blank"` com `rel="noopener noreferrer nofollow sponsored"` |
 | JSON-LD | Escapa `<` para nunca fechar a tag `<script>` |
+| Rede do servidor | As chamadas SSR repassam `x-forwarded-for`, para o limite de taxa da API contar por visitante |
+| Degradação | Se só o histórico falhar, a página mostra as ofertas e um aviso |
+| SEO | `robots.txt` (bloqueia `/go/`, `/api/` e buscas), `sitemap.xml` dinâmico com os jogos e canonical na home |
 | Acessibilidade | Link de pular para o conteúdo, `label` na busca, `caption` e `scope` nas tabelas, foco visível, `prefers-reduced-motion` |
 | Testes | Lógica em módulos `.ts` testados com `node:test` (formatação, cliente da API, gráfico, SEO). Componentes `.tsx` não têm teste automatizado (o runner nativo não transforma JSX) |
 

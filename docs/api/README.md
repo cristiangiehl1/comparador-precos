@@ -46,6 +46,10 @@ Preço efetivo = menor entre o preço "por" e o Pix (mesma regra do domínio de 
 | Administração | Sem `ADMIN_API_KEY` as rotas ficam desativadas (503). Com a chave, comparação em tempo constante |
 | Erros internos | Resposta genérica `INTERNAL_ERROR`; o detalhe só vai para o log |
 | Corpo | Limite de 16 KiB |
+| Histórico | A janela inclui o último preço **anterior** a ela (levado ao início): preço que não mudou continua aparecendo. Máx. 1000 pontos por oferta (`truncated` avisa) |
+| Busca | Full-text com prefixo ("cata" acha "Catan"); página calculada antes do melhor preço por jogo (custo ~ página) |
+| IP real | `TRUST_PROXY` com o IP do Next: sem isso, todo tráfego do site conta como um só IP no limite de taxa |
+| Entrada inválida | Rejeitada no schema (loja e URL http/https sem credenciais) e, no domínio, `RangeError` vira 400 `INVALID_INPUT` |
 | Migrações | Só o worker migra o esquema; a API assume as tabelas existentes |
 
 ## Configuração
