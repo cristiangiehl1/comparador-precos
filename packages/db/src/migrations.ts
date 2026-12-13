@@ -158,4 +158,10 @@ CREATE TABLE affiliate_clicks (
 CREATE INDEX affiliate_clicks_at_idx ON affiliate_clicks (clicked_at);
 `,
   },
+  {
+    id: '009_review_attempts',
+    sql: `
+ALTER TABLE review_items ADD COLUMN last_attempt_at timestamptz;
+`,
+  },
 ]
