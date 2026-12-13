@@ -11,6 +11,10 @@ const schema = z.object({
   DISCOVERY_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(10_080).default(360),
   /** Espaçamento mínimo entre requisições ao mesmo site. */
   STORE_MIN_INTERVAL_MS: z.coerce.number().int().min(250).default(1000),
+  /** Dias que eventos publicados do outbox são mantidos. */
+  RETENTION_OUTBOX_DAYS: z.coerce.number().int().min(1).max(3650).default(14),
+  /** Dias que cliques de afiliado (pseudonimizados) são mantidos. */
+  RETENTION_CLICKS_DAYS: z.coerce.number().int().min(1).max(3650).default(400),
   /** Orçamento de tempo de um ciclo (precisa ser menor que o lease de 10 min). */
   CRAWL_MAX_CYCLE_SECONDS: z.coerce.number().int().min(10).max(540).default(480),
 })

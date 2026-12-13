@@ -6,6 +6,7 @@ import { AssignProductToOffer, PostgresOfferRepository, PublishPendingEvents, Re
 import { systemClock } from '@comparador/shared'
 import { applyReviewDecisions } from './apply-review-decisions.ts'
 import { loadConfig } from './config.ts'
+import { runRetention } from './retention.ts'
 import { createLogger } from './logger.ts'
 import { RunCrawlCycle } from './run-crawl-cycle.ts'
 import { Scheduler } from './scheduler.ts'
@@ -51,6 +52,10 @@ async function main(): Promise<void> {
         log.info('ciclo concluído', { ...(await cycle.execute(config.CRAWL_BATCH_SIZE)) })
       } },
     { immediately: true },
+  )
+  scheduler.every(
+    { name: 'retention', intervalMs: 24 * 3_600_000, task: async () => void (await runRetention(db, new Date(), { outboxPublishedDays: config.RETENTION_OUTBOX_DAYS, clicksDays: config.RETENTION_CLICKS_DAYS }, log)) },
+    { immediately: false },
   )
   log.info('worker iniciado')
 
