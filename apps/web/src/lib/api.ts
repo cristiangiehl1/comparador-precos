@@ -12,10 +12,12 @@ export class ApiError extends Error {
   }
 }
 
-export type FetchLike = (url: string, init?: { signal?: AbortSignal | null; next?: { revalidate: number } }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
+export interface FetchInit { signal?: AbortSignal | null; next?: { revalidate: number }; headers?: Record<string, string> }
+
+export type FetchLike = (url: string, init?: FetchInit) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
 /** Busca JSON e VALIDA a resposta com o schema do contrato: resposta fora do contrato é erro, não dado. */
-export async function fetchJson<S extends z.ZodType>(fetcher: FetchLike, url: string, schema: S, init?: { signal?: AbortSignal | null; next?: { revalidate: number } }): Promise<z.infer<S>> {
+export async function fetchJson<S extends z.ZodType>(fetcher: FetchLike, url: string, schema: S, init?: FetchInit): Promise<z.infer<S>> {
   let res
   try {
     res = await fetcher(url, init)
@@ -46,7 +48,7 @@ export const searchParams = (o: Record<string, string | number | undefined>): st
 }
 
 /** Cliente da API ligado a uma base (servidor: URL da API; navegador: `/api`, encaminhado pelo Next). */
-export function createApiClient(base: string, fetcher: FetchLike, init?: { next?: { revalidate: number } }) {
+export function createApiClient(base: string, fetcher: FetchLike, init?: Omit<FetchInit, 'signal'>) {
   return {
     searchGames: (a: { q?: string; limit?: number; offset?: number }, signal?: AbortSignal) =>
       fetchJson(fetcher, `${base}/v1/games${searchParams(a)}`, GameList, { signal: signal ?? null, ...init }),

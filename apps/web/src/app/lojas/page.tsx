@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Lojas', description: 'Lojas acompanhadas pelo comparador.' }
 
 export default async function StoresPage() {
-  const { items } = await serverApi().getStores()
+  const { items } = await (await serverApi()).getStores()
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold tracking-tight">Lojas</h1>

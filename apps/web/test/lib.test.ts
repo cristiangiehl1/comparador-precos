@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import { expect } from '../../../test-support/expect.ts'
 import { ApiError, createApiClient, fetchJson, searchParams, type FetchLike } from '../src/lib/api.ts'
-import { buildChart } from '../src/lib/chart.ts'
+import { buildChart, uniqueLabels } from '../src/lib/chart.ts'
 import { discountPercent, formatBRL, formatDate } from '../src/lib/format.ts'
 import { gameJsonLd, jsonLdScript } from '../src/lib/seo.ts'
 import { z } from 'zod'
@@ -55,7 +55,6 @@ describe('gráfico', () => {
   const now = new Date('2026-12-12T00:00:00Z')
   it('sem pontos disponíveis, não há linhas', () => {
     expect(buildChart([], now).lines).toEqual([])
-    expect(buildChart([{ label: 'a', points: [{ at: '2026-01-01T00:00:00Z', effectivePriceCents: 100, available: false }] }], now).lines).toEqual([])
   })
   it('degrau: cada mudança vira H e V, e o último valor se estende até agora; escala comum', () => {
     const c = buildChart([
@@ -69,6 +68,23 @@ describe('gráfico', () => {
     expect(Math.min(...ys)).toBeLessThan(18000)
     expect(Math.max(...ys)).toBeGreaterThan(25000)
     expect(c.lines[0]!.lastY).toBeGreaterThan(c.lines[1]!.lastY) // A (mais barata) fica mais embaixo (y maior)
+  })
+  it('oferta que ficou indisponível termina a linha ali (não se estende até hoje) e volta a começar quando reaparece', () => {
+    const c = buildChart([{ label: 'A', points: [
+      { at: '2026-09-01T00:00:00Z', effectivePriceCents: 10000, available: true },
+      { at: '2026-10-01T00:00:00Z', effectivePriceCents: 10000, available: false },
+      { at: '2026-11-15T00:00:00Z', effectivePriceCents: 12000, available: true },
+    ] }], now)
+    const path = c.lines[0]!.path
+    expect(path.match(/M/g)).toHaveLength(2) // dois trechos
+    expect(path.split('M')[1]!.trim()).toMatch(/^[\d.]+ [\d.]+ H[\d.]+$/) // 1º trecho termina no ponto indisponível
+  })
+  it('só indisponível: sem linhas', () => {
+    expect(buildChart([{ label: 'A', points: [{ at: '2026-09-01T00:00:00Z', effectivePriceCents: 1, available: false }] }], now).lines).toEqual([])
+  })
+  it('rótulos únicos quando há várias ofertas da mesma loja', () => {
+    expect(uniqueLabels(['a', 'b', 'a'])).toEqual(['a (1)', 'b', 'a (2)'])
+    expect(uniqueLabels(['a', 'b'])).toEqual(['a', 'b'])
   })
   it('preço constante não gera escala degenerada nem NaN', () => {
     const c = buildChart([{ label: 'A', points: [{ at: '2026-12-12T00:00:00Z', effectivePriceCents: 5000, available: true }] }], now)

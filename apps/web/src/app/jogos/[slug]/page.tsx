@@ -11,20 +11,23 @@ import { serverApi, siteUrl } from '../../../lib/server-api.ts'
 type Params = Promise<{ slug: string }>
 
 async function load(slug: string) {
-  const api = serverApi()
+  const api = await serverApi()
+  let game
   try {
-    const [game, history] = await Promise.all([api.getGame(slug), api.getHistory(slug, 365)])
-    return { game, history }
+    game = await api.getGame(slug) // primeiro o jogo: slug inexistente não gasta a chamada do histórico
   } catch (e) {
     if (e instanceof ApiError && (e.status === 404 || e.status === 400)) notFound()
     throw e // outros erros caem no error.tsx
   }
+  // histórico é complementar: se falhar, a página continua com as ofertas
+  const history = await api.getHistory(slug, 365).catch(() => null)
+  return { game, history }
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params
   try {
-    const game = await serverApi().getGame(slug)
+    const game = await (await serverApi()).getGame(slug)
     const best = game.offers.find((o) => o.available)
     return {
       title: game.name,
@@ -52,7 +55,7 @@ export default async function GamePage({ params }: { params: Params }) {
       </section>
       <section aria-labelledby="historico" className="space-y-3">
         <h2 id="historico" className="text-xl font-semibold">Histórico de preço</h2>
-        <PriceChart history={history} now={new Date()} />
+        {history ? <PriceChart history={history} now={new Date()} /> : <p role="status" className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">O histórico de preço está indisponível no momento. As ofertas acima continuam atualizadas.</p>}
       </section>
     </article>
   )

@@ -26,6 +26,14 @@ export function GameResults({ q, page }: { q: string; page: number }) {
       </div>
     )
   }
+  if (data.items.length === 0 && data.page.total > 0) {
+    return (
+      <div className="rounded-lg border border-dashed p-10 text-center">
+        <p className="font-medium">Essa página não existe: há só {Math.ceil(data.page.total / PAGE_SIZE)} {Math.ceil(data.page.total / PAGE_SIZE) === 1 ? 'página' : 'páginas'} de resultados.</p>
+        <Button asChild className="mt-3" variant="outline"><Link href={q ? `/?q=${encodeURIComponent(q)}` : '/'}>Voltar ao início da lista</Link></Button>
+      </div>
+    )
+  }
   if (data.items.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-10 text-center">

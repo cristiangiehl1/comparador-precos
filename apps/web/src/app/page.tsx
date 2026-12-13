@@ -12,7 +12,7 @@ const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? 
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const q = first((await searchParams).q).trim()
-  return q ? { title: `Busca: ${q}`, robots: { index: false } } : { title: 'Compare preços de jogos de tabuleiro' }
+  return q ? { title: `Busca: ${q}`, robots: { index: false } } : { title: 'Compare preços de jogos de tabuleiro', alternates: { canonical: '/' } }
 }
 
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
@@ -23,7 +23,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // pré-carrega no servidor: a primeira tela já chega com dados e o cliente assume a partir daí
   const queryClient = getQueryClient()
   await queryClient
-    .prefetchQuery({ queryKey: gamesKey(q, page), queryFn: () => serverApi().searchGames({ ...(q ? { q } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }) })
+    .prefetchQuery({ queryKey: gamesKey(q, page), queryFn: async () => (await serverApi()).searchGames({ ...(q ? { q } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }) })
     .catch(() => {}) // se a API estiver fora, o cliente mostra o estado de erro com “Tentar de novo”
 
   return (

@@ -8,16 +8,17 @@ const PAD = { l: 64, r: 16, t: 12, b: 28 }
 
 /**
  * Séries "em degrau" (o preço vale até a próxima mudança), com escala comum a todas as lojas.
- * Só entram pontos disponíveis; o último ponto é estendido até `now` (o preço continua valendo).
+ * Ponto indisponível ENCERRA a linha (o preço antigo não é mais oferta); disponível de novo, começa um novo trecho.
+ * O trecho final disponível se estende até `now` (o preço continua valendo).
  */
 export function buildChart(series: Series[], now: Date, width = 720, height = 260): Chart {
-  const usable = series.map((s) => ({ ...s, points: s.points.filter((p) => p.available).sort((a, b) => a.at.localeCompare(b.at)) })).filter((s) => s.points.length > 0)
-  if (usable.length === 0) return { width, height, lines: [], yTicks: [], xTicks: [] }
+  const sorted = series.map((s) => ({ ...s, points: [...s.points].sort((a, b) => a.at.localeCompare(b.at)) })).filter((s) => s.points.some((p) => p.available))
+  if (sorted.length === 0) return { width, height, lines: [], yTicks: [], xTicks: [] }
 
-  const times = usable.flatMap((s) => s.points.map((p) => Date.parse(p.at)))
+  const times = sorted.flatMap((s) => s.points.map((p) => Date.parse(p.at)))
   const t0 = Math.min(...times)
   const t1 = Math.max(Math.max(...times), now.getTime())
-  const prices = usable.flatMap((s) => s.points.map((p) => p.effectivePriceCents))
+  const prices = sorted.flatMap((s) => s.points.filter((p) => p.available).map((p) => p.effectivePriceCents))
   let lo = Math.min(...prices)
   let hi = Math.max(...prices)
   if (lo === hi) { lo = Math.max(0, lo - 100); hi = hi + 100 } // evita escala degenerada
@@ -31,13 +32,30 @@ export function buildChart(series: Series[], now: Date, width = 720, height = 26
   const y = (c: number): number => PAD.t + h - ((c - lo) / (hi - lo)) * h
   const r = (n: number): number => Math.round(n * 10) / 10
 
-  const lines = usable.map((s, i): ChartLine => {
-    const pts = s.points.map((p) => ({ x: x(Date.parse(p.at)), y: y(p.effectivePriceCents) }))
-    const last = pts[pts.length - 1]!
-    const cmds = [`M${r(pts[0]!.x)} ${r(pts[0]!.y)}`]
-    for (let k = 1; k < pts.length; k++) cmds.push(`H${r(pts[k]!.x)}`, `V${r(pts[k]!.y)}`)
-    cmds.push(`H${r(x(t1))}`)
-    return { label: s.label, path: cmds.join(' '), lastX: r(x(t1)), lastY: r(last.y), color: i }
+  const lines = sorted.map((s, i): ChartLine => {
+    const cmds: string[] = []
+    let lastX = 0
+    let lastY = 0
+    let open = false
+    for (const [k, p] of s.points.entries()) {
+      const px = x(Date.parse(p.at))
+      if (p.available) {
+        const py = y(p.effectivePriceCents)
+        cmds.push(open ? `H${r(px)} V${r(py)}` : `M${r(px)} ${r(py)}`)
+        open = true
+        lastY = py
+        lastX = px
+      } else if (open) {
+        cmds.push(`H${r(px)}`) // a linha termina quando a oferta ficou indisponível
+        lastX = px
+        open = false
+      }
+      if (k === s.points.length - 1 && open) {
+        cmds.push(`H${r(x(t1))}`) // ainda disponível: o preço continua valendo até agora
+        lastX = x(t1)
+      }
+    }
+    return { label: s.label, path: cmds.join(' '), lastX: r(lastX), lastY: r(lastY), color: i }
   })
 
   const yTicks = [0, 1, 2, 3].map((i) => {
@@ -46,4 +64,17 @@ export function buildChart(series: Series[], now: Date, width = 720, height = 26
   })
   const xTicks = [t0, t0 + (t1 - t0) / 2, t1].map((t) => ({ x: r(x(t)), at: new Date(t).toISOString() }))
   return { width, height, lines, yTicks, xTicks }
+}
+
+/** Rótulos únicos: várias ofertas da mesma loja viram "loja (1)", "loja (2)" (legenda, aria-label e chaves React). */
+export function uniqueLabels(ids: string[]): string[] {
+  const total = new Map<string, number>()
+  for (const id of ids) total.set(id, (total.get(id) ?? 0) + 1)
+  const seen = new Map<string, number>()
+  return ids.map((id) => {
+    if ((total.get(id) ?? 0) < 2) return id
+    const n = (seen.get(id) ?? 0) + 1
+    seen.set(id, n)
+    return `${id} (${n})`
+  })
 }
