@@ -157,6 +157,8 @@ competitivo: primeiro o que sustenta a confiança nos dados (core), depois o que
 
 ## Fase 7 · Alertas e produção
 
+> **Status:** feita a retenção (job diário do worker apaga eventos publicados do outbox após `RETENTION_OUTBOX_DAYS`=14 e cliques após `RETENTION_CLICKS_DAYS`=400, em lotes; quarentena e pendentes são preservados). Faltam alertas por e-mail, autenticação, métricas/tracing, deploy e backups.
+
 **Escopo**
 
 - Alertas de preço (consumindo `NewLowestPrice`) por e-mail transacional; autenticação com solução pronta (Auth.js ou provedor externo).
