@@ -19,15 +19,18 @@ export class ReadModel {
     const tokens = q ? searchTokens(q) : []
     if (q && tokens.length === 0) return { items: [], total: 0 }
     const search = tokens.length > 0
+    // prefixo (`cata:*` acha "Catan") nos tokens com 2+ caracteres; tokens vêm de searchTokens (só [a-z0-9]), sem operador injetável
+    const query = tokens.map((t) => (t.length >= 2 ? `${t}:*` : t)).join(' | ')
     const where = search ? "WHERE to_tsvector('simple', p.name_search) @@ to_tsquery('simple', $1)" : ''
-    const args: unknown[] = search ? [tokens.join(' | ')] : []
-    const order = search ? "ORDER BY ts_rank(to_tsvector('simple', p.name_search), to_tsquery('simple', $1)) DESC, p.name, p.id" : 'ORDER BY p.name, p.id'
+    const args: unknown[] = search ? [query] : []
+    const rank = search ? "ts_rank(to_tsvector('simple', p.name_search), to_tsquery('simple', $1))" : '0'
     const n = args.length
+    // pagina PRIMEIRO (só `limit` jogos) e só então calcula o melhor preço por jogo: custo ~ página, não ~ catálogo
     const { rows } = await this.db.query<{ id: string; slug: string; name: string; kind: 'BASE' | 'EXPANSION'; best: number | null; avail: number | string }>(
       `SELECT p.id, p.slug, p.name, p.kind, b.best, b.avail
-       FROM products p
+       FROM (SELECT p.id, p.slug, p.name, p.kind, ${rank} AS rank FROM products p ${where} ORDER BY rank DESC, p.name, p.id LIMIT $${n + 1} OFFSET $${n + 2}) p
        LEFT JOIN LATERAL (SELECT min(${EFFECTIVE}) AS best, count(*) AS avail FROM offers o WHERE o.product_id = p.id AND o.available) b ON true
-       ${where} ${order} LIMIT $${n + 1} OFFSET $${n + 2}`,
+       ORDER BY p.rank DESC, p.name, p.id`,
       [...args, limit, offset],
     )
     const total = await this.db.query<{ c: string }>(`SELECT count(*) AS c FROM products p ${where}`, args)
@@ -63,25 +66,42 @@ export class ReadModel {
     }))
   }
 
+  /**
+   * Série por oferta. Inclui o último ponto ANTERIOR à janela (levado a `since`): preço que não mudou dentro da
+   * janela continua vigente e aparece. No máximo PER_LISTING pontos por oferta (os mais recentes); `truncated` avisa.
+   */
   async history(productId: string, days: number, now: Date) {
     const since = new Date(now.getTime() - days * 86_400_000)
-    const { rows } = await this.db.query<{ store_id: string; url: string; at: Date | string; available: boolean; price_to_cents: number; pix_price_cents: number | null; effective: number }>(
-      `SELECT o.store_id, o.url, pp.at, pp.available, pp.price_to_cents, pp.pix_price_cents,
-              LEAST(pp.price_to_cents, COALESCE(pp.pix_price_cents, pp.price_to_cents)) AS effective
-       FROM price_points pp JOIN offers o ON o.listing_key = pp.listing_key
-       WHERE o.product_id = $1 AND pp.at >= $2::timestamptz
-       ORDER BY o.store_id, o.url, pp.at
-       LIMIT 20000`,
-      [productId, since.toISOString()],
+    const PER_LISTING = 1000
+    const { rows } = await this.db.query<{ store_id: string; url: string; at: Date | string; available: boolean; price_to_cents: number; pix_price_cents: number | null; effective: number; rn: string; before: boolean }>(
+      `WITH pts AS (
+         SELECT o.store_id, o.url, pp.listing_key, pp.at, pp.available, pp.price_to_cents, pp.pix_price_cents,
+                LEAST(pp.price_to_cents, COALESCE(pp.pix_price_cents, pp.price_to_cents)) AS effective,
+                (pp.at < $2::timestamptz) AS before
+         FROM price_points pp JOIN offers o ON o.listing_key = pp.listing_key
+         WHERE o.product_id = $1
+       ), ranked AS (
+         SELECT *, row_number() OVER (PARTITION BY listing_key ORDER BY at DESC) AS rn_all,
+                   row_number() OVER (PARTITION BY listing_key, before ORDER BY at DESC) AS rn
+         FROM pts
+       )
+       SELECT store_id, url, at, available, price_to_cents, pix_price_cents, effective, rn, before
+       FROM ranked
+       WHERE (before = false AND rn <= $3) OR (before = true AND rn = 1)
+       ORDER BY store_id, url, at`,
+      [productId, since.toISOString(), PER_LISTING + 1],
     )
+    let truncated = false
     const series = new Map<string, { storeId: string; url: string; points: { at: string; available: boolean; priceToCents: number; pixPriceCents: number | null; effectivePriceCents: number }[] }>()
     for (const r of rows) {
+      if (!r.before && Number(r.rn) > PER_LISTING) { truncated = true; continue } // o ponto extra só serve para detectar o corte
       const k = `${r.store_id} ${r.url}`
       const s = series.get(k) ?? { storeId: r.store_id, url: r.url, points: [] }
       series.set(k, s)
-      s.points.push({ at: new Date(r.at).toISOString(), available: r.available, priceToCents: r.price_to_cents, pixPriceCents: r.pix_price_cents, effectivePriceCents: r.effective })
+      const at = r.before ? since : new Date(r.at) // o ponto anterior à janela vale desde o início dela
+      s.points.push({ at: at.toISOString(), available: r.available, priceToCents: r.price_to_cents, pixPriceCents: r.pix_price_cents, effectivePriceCents: r.effective })
     }
-    return [...series.values()]
+    return { series: [...series.values()], truncated }
   }
 
   async stores() {

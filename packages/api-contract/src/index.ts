@@ -67,6 +67,8 @@ export const PricePoint = z.object({
 export const PriceHistory = z.object({
   slug: z.string(),
   days: z.number().int(),
+  /** true se alguma loja teve mais pontos que o limite por oferta (só os mais recentes são devolvidos). */
+  truncated: z.boolean(),
   series: z.array(z.object({ storeId: z.string(), url: z.string(), points: z.array(PricePoint) })),
 })
 
@@ -87,9 +89,13 @@ export const ReviewItem = z.object({
   candidates: z.array(z.object({ productId: z.string(), score: z.number().nullable() })),
 })
 
+const StoreId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)
+/** Só http(s), sem credenciais: o que a canonicalização de URL aceita. */
+const ListingUrl = z.url({ protocol: /^https?$/ }).max(2048).refine((u) => { const x = new URL(u); return !x.username && !x.password }, 'URL com credenciais não é aceita')
+
 export const ReviewDecision = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('approve'), storeId: z.string().min(1), url: z.url(), productId: z.string().min(1), decidedBy: z.string().min(1).max(100) }),
-  z.object({ action: z.literal('reject'), storeId: z.string().min(1), url: z.url(), decidedBy: z.string().min(1).max(100) }),
+  z.object({ action: z.literal('approve'), storeId: StoreId, url: ListingUrl, productId: z.string().min(1), decidedBy: z.string().min(1).max(100) }),
+  z.object({ action: z.literal('reject'), storeId: StoreId, url: ListingUrl, decidedBy: z.string().min(1).max(100) }),
 ])
 
 export const ClickSummary = z.object({

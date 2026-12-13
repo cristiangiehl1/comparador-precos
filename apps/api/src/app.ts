@@ -59,13 +59,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.setNotFoundHandler((_req, reply) => reply.code(404).send(body('NOT_FOUND', 'Rota não encontrada')))
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send(body(err.code, err.message, err.details))
+    if (err instanceof RangeError) return reply.code(400).send(body('INVALID_INPUT', 'Dados inválidos')) // entrada rejeitada pelo domínio (ex.: URL/loja inválidas)
     if (err instanceof ReviewNotPendingError) return reply.code(409).send(body('REVIEW_NOT_PENDING', err.message))
     if (hasZodFastifySchemaValidationErrors(err)) {
       return reply.code(400).send(body('VALIDATION_ERROR', 'Parâmetros inválidos', err.validation.map((v) => ({ path: v.instancePath, message: v.message }))))
     }
     const e = err as { statusCode?: number; code?: string; message?: string }
     if (e.statusCode === 429) return reply.code(429).send(body('RATE_LIMITED', 'Muitas requisições'))
-    if (typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500) return reply.code(e.statusCode).send(body(e.code ?? 'BAD_REQUEST', e.message ?? 'Requisição inválida'))
+    if (typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500) return reply.code(e.statusCode).send(body(e.code?.startsWith('FST_') ? (e.statusCode === 413 ? 'BODY_TOO_LARGE' : 'BAD_REQUEST') : (e.code ?? 'BAD_REQUEST'), e.message ?? 'Requisição inválida'))
     if (isResponseSerializationError(err)) req.log.error({ err }, 'resposta não casa com o schema')
     else req.log.error({ err }, 'erro inesperado')
     return reply.code(500).send(body('INTERNAL_ERROR', 'Erro interno')) // nunca devolve detalhe interno

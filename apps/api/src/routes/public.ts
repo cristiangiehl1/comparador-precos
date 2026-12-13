@@ -59,7 +59,8 @@ export function publicRoutes(read: ReadModel, clock: Clock) {
         const game = await read.gameBySlug(req.params.slug)
         if (!game) throw new HttpError(404, 'GAME_NOT_FOUND', 'Jogo não encontrado')
         const { days } = req.query
-        return reply.header('cache-control', CACHE).send({ slug: game.slug, days, series: await read.history(game.id, days, clock.now()) })
+        const h = await read.history(game.id, days, clock.now())
+        return reply.header('cache-control', CACHE).send({ slug: game.slug, days, truncated: h.truncated, series: h.series })
       },
     })
 

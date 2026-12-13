@@ -69,6 +69,7 @@ describe('API pública', () => {
     expect(page.items.map((g: { slug: string }) => g.slug)).toEqual(['catan'])
     expect(page.page.total).toBe(3)
     expect(json(await app.inject('/v1/games?q=!!!')).items).toEqual([])
+    expect(json(await app.inject('/v1/games?q=cata')).items.map((g: { slug: string }) => g.slug)).toEqual(['catan', 'catan-navegantes']) // prefixo
     expect((await app.inject('/v1/games')).headers['cache-control']).toBe('public, max-age=60')
   })
 
@@ -89,7 +90,13 @@ describe('API pública', () => {
     const a = h.series.find((s: { storeId: string }) => s.storeId === 'lojaa')
     expect(a.points.map((p: { priceToCents: number }) => p.priceToCents)).toEqual([25000, 20000])
     const recent = json(await app.inject('/v1/games/catan/price-history?days=20'))
-    expect(recent.series.find((s: { storeId: string }) => s.storeId === 'lojaa').points).toHaveLength(1)
+    // janela de 20 dias: o preço vigente no início dela (25000, anterior à janela) entra como ponto inicial, e depois a mudança
+    const pts = recent.series.find((s: { storeId: string }) => s.storeId === 'lojaa').points
+    expect(pts.map((p: { priceToCents: number }) => p.priceToCents)).toEqual([25000, 20000])
+    expect(pts[0].at).toBe(new Date(NOW.getTime() - 20 * 86_400_000).toISOString())
+    expect(recent.truncated).toBe(false)
+    // preço que NÃO mudou na janela continua aparecendo
+    expect(json(await app.inject('/v1/games/catan/price-history?days=5')).series).toHaveLength(3)
   })
 
   it('lojas com contagens', async () => {
@@ -158,6 +165,11 @@ describe('API administrativa (revisão)', () => {
     expect(again.statusCode).toBe(409)
     expect(json(again).error.code).toBe('REVIEW_NOT_PENDING')
     expect((await decide({ action: 'approve', storeId: 'lojaa' })).statusCode).toBe(400)
+    for (const bad of [{ url: 'ftp://lojaa.com/x' }, { url: 'mailto:a@b.com' }, { url: 'https://u:p@lojaa.com/x' }, { storeId: 'Loja A' }]) {
+      const r = await decide({ action: 'reject', storeId: 'lojaa', url: 'https://lojaa.com/x', decidedBy: 'ana', ...bad })
+      expect(r.statusCode, JSON.stringify(bad)).toBe(400)
+      expect(json(r).error.code).toBe('VALIDATION_ERROR')
+    }
   })
 })
 
